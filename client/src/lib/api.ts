@@ -1,4 +1,4 @@
-import type { OrderDetail, OrderList } from './types';
+import type { OrderDetail, OrderList, TrackedOrder } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -57,10 +57,18 @@ export interface ChangeOrder {
   reason?: string;
 }
 
-export function changeOrder({ reference, action, ...body }: ChangeOrder) {
-  return request<OrderDetail>(`/orders/${encodeURIComponent(reference)}/${action}`, {
+function post<T>(path: string, body: object) {
+  return request<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+}
+
+export function changeOrder({ reference, action, ...body }: ChangeOrder) {
+  return post<OrderDetail>(`/orders/${encodeURIComponent(reference)}/${action}`, body);
+}
+
+export function trackOrder(details: { reference: string; email: string }) {
+  return post<TrackedOrder>('/track', details);
 }

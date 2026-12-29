@@ -32,7 +32,7 @@ What I chose where the brief or the data was unclear, and why.
 16. **The database also checks the important rules**, for example that an order on hold always records the stage it left. Prisma's schema cannot express these, so they are SQL at the end of the first migration.
 17. **History stores two dates:** `changedOn` is the app's "today", and `createdAt` is the real clock time.
 18. **Prisma is version 7, not 8.** When this was set up, the latest PostgreSQL adapter was still version 7.
-19. **Redis is in Docker Compose but not used yet.** BullMQ will be added with the first feature that needs it.
+19. **Redis is used for two things only:** the notification queue and the customer lookup limit. Orders never depend on it.
 
 ## Changing orders (Phase 2)
 
@@ -44,3 +44,21 @@ What I chose where the brief or the data was unclear, and why.
 25. **There is no undo.** The brief only allows forward moves, so each move asks for confirmation first.
 26. **Late and at risk are worked out each time, not stored**, so they can never be out of date. The list is therefore filtered in the server's code and not in SQL, which is fine for hundreds of orders.
 27. **The list shows the earliest due date first**, with delivered orders last. This is only a sensible default, not the answer to Part 2.
+
+## Customer page (Phase 3)
+
+28. **Customers see only** the service, their reference, the present step in plain words, the date it last changed and, when we can still keep it, a target date. They never see hold reasons, staff names, history, or late, at-risk and duplicate flags. The server picks each field by hand, so new internal fields cannot leak.
+29. **A paused order is shown as paused, without the reason**, because the reason is an internal note.
+30. **No target date is shown once it has passed or while the order is paused.** We do not say that an order is late. I would ask the operations lead whether customers should be told.
+31. **A wrong reference and a wrong email give the same error**, so nobody can use the page to find out which orders exist.
+32. **Lookups are limited to 10 a minute for each IP address.** People sharing one connection share the limit. If Redis is down, lookups are allowed without a limit, because customers seeing their order matters more during a short outage.
+
+## Notifications (Phase 3)
+
+33. **Every stage change sends a notification, including on and off hold.** Sending is simulated by writing to the worker's log.
+34. **The notification is saved in the `outbox` table in the same transaction as the change.** The API never talks to the queue. A separate worker process looks for pending rows every 2 seconds, so a message can be about 2 seconds late.
+35. **PostgreSQL holds the truth, not Redis.** If Redis loses its data, the rows are still pending and are queued again.
+36. **A failed message is tried 5 times** over about 15 seconds, then marked `FAILED` with its error. To send it again, set its `status` back to `PENDING`.
+37. **Duplicates are blocked in three places:** one outbox row per change, one job per row, and a row lock while sending. One gap is left: if the worker crashes after sending but before saving, the message is sent again. A real email service would use the `idempotencyKey` to ignore the repeat.
+38. **Messages are sent one at a time, in order.** If one fails and waits to be tried again, a later one can overtake it.
+39. **Before going online:** the operations pages need a login, and Express's `trust proxy` must be set, or all customers would share one lookup limit.

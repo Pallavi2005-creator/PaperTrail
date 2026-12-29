@@ -2,15 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { changeOrder, getOrder } from '../services/changeOrder';
 import { listOrders } from '../services/listOrders';
-
-/** PostgreSQL cannot store the null character, so refuse it here with a clear message. */
-function text(maxLength: number) {
-  return z
-    .string()
-    .trim()
-    .max(maxLength, `must be ${maxLength} characters or fewer`)
-    .refine((value) => !value.includes('\0'), 'contains a character that is not allowed');
-}
+import { text } from './text';
 
 const listQuery = z.object({
   stage: z.enum(['RECEIVED', 'DOCS_CHECKED', 'SUBMITTED', 'ISSUED', 'DELIVERED', 'ON_HOLD']).optional(),

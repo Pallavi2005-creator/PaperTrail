@@ -38,6 +38,17 @@ export interface OrderDetail extends Order {
   history: HistoryEntry[];
 }
 
+/** What a customer sees. The server writes all the words. */
+export interface TrackedOrder {
+  reference: string;
+  service: string;
+  headline: string;
+  message: string;
+  steps: { label: string; state: 'DONE' | 'CURRENT' | 'PAUSED' | 'NEXT' }[];
+  updatedOn: string;
+  expectedBy: string | null;
+}
+
 export interface OrderList {
   today: string;
   counts: { all: number; late: number; atRisk: number };

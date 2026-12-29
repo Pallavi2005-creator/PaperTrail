@@ -155,10 +155,11 @@ describe('stale and repeated changes', () => {
     expect(order.history).toHaveLength(1);
   });
 
-  it('does not move the order if its history cannot be saved', async () => {
+  it('does not move the order or queue a notification if the history cannot be saved', async () => {
     // The database refuses a blank name in the history, after the order was already updated.
     const change = changeOrder({ reference: 'PT-1002', action: { type: 'ADVANCED' }, version: 1, actor: ' ' });
     await expect(change).rejects.toThrow('history_changed_by_not_blank');
     expect(await getOrder('PT-1002')).toMatchObject({ stage: 'DOCS_CHECKED', version: 1, history: [] });
+    expect(await db.outbox.count()).toBe(0);
   });
 });

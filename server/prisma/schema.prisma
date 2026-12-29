@@ -28,8 +28,14 @@ enum ChangeType {
   RESUMED
 }
 
-// CHECK constraints cannot be written in this file. They are at the end of the
-// first migration, in prisma/migrations.
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// CHECK constraints cannot be written in this file. They are in the
+// SQL files in prisma/migrations.
 
 model Order {
   id           Int       @id @default(autoincrement())
@@ -74,6 +80,25 @@ model OrderHistory {
   /// The real clock time.
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  outbox Outbox?
+
   @@index([orderId, id])
   @@map("order_history")
+}
+
+/// Customer notifications waiting to be sent. A row is saved in the same transaction as
+/// the stage change, so a change can never lose its notification.
+model Outbox {
+  id        Int          @id @default(autoincrement())
+  /// Unique: one stage change can only ever have one notification.
+  historyId Int          @unique @map("history_id")
+  history   OrderHistory @relation(fields: [historyId], references: [id], onDelete: Cascade)
+  status    OutboxStatus @default(PENDING)
+  attempts  Int          @default(0)
+  lastError String?      @map("last_error")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt    DateTime?    @map("sent_at") @db.Timestamptz(3)
+
+  @@index([status, id])
+  @@map("outbox")
 }

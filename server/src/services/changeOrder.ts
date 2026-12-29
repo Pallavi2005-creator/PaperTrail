@@ -49,7 +49,11 @@ export async function getOrder(reference: string) {
   return toOrderDetail(order, config.today);
 }
 
-/** Changes the order and writes its history together: either both are saved or neither is. */
+/**
+ * Changes the order, writes its history and queues the customer's notification together:
+ * either all three are saved or none is. Only PostgreSQL is used here, never Redis, so
+ * orders can still be changed when Redis is down.
+ */
 export async function changeOrder({ reference, action, version, actor }: ChangeRequest) {
   return db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { reference } });
@@ -82,6 +86,8 @@ export async function changeOrder({ reference, action, version, actor }: ChangeR
         reason: action.type === 'HELD' ? next.holdReason : null,
         changedBy: actor,
         changedOn: today,
+        // The worker finds this row and sends the notification. See src/notifications.
+        outbox: { create: {} },
       },
     });
 

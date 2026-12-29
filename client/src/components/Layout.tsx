@@ -10,6 +10,9 @@ export function Layout() {
             PaperTrail
           </Link>
           <span className="text-sm text-muted-foreground">Operations</span>
+          <Link to="/track" className="ml-auto text-sm text-primary underline-offset-4 hover:underline">
+            Customer page
+          </Link>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

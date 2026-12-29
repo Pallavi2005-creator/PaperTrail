@@ -1,0 +1,26 @@
+{
+  "name": "papertrail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "setup": "npm install && docker compose up -d --wait && npm run db:prepare",
+    "setup:local": "npm install && npm run db:prepare",
+    "db:prepare": "node scripts/ensure-env.mjs && npm run db:migrate -w server && npm run db:seed -w server",
+    "db:local": "npm run db:local -w server",
+    "db:seed": "npm run db:seed -w server",
+    "dev": "concurrently -k -n server,client \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

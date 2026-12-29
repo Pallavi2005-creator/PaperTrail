@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Service {
+  POLICE_CERT
+  APOSTILLE
+  FINGERPRINT
+}
+
+enum Stage {
+  RECEIVED
+  DOCS_CHECKED
+  SUBMITTED
+  ISSUED
+  DELIVERED
+  ON_HOLD
+}
+
+enum ChangeType {
+  ADVANCED
+  HELD
+  RESUMED
+}
+
+// CHECK constraints cannot be written in this file. They are at the end of the
+// first migration, in prisma/migrations.
+
+model Order {
+  id           Int       @id @default(autoincrement())
+  reference    String    @unique
+  customerName String    @map("customer_name")
+  email        String
+  service      Service
+  receivedOn   DateTime  @map("received_on") @db.Date
+  stage        Stage     @default(RECEIVED)
+  stageSince   DateTime  @map("stage_since") @db.Date
+  neededBy     DateTime? @map("needed_by") @db.Date
+
+  /// The stage an on-hold order left, and will return to.
+  heldFrom   Stage?  @map("held_from")
+  /// Null on an ON_HOLD order means the reason is missing (see PT-1009).
+  holdReason String? @map("hold_reason")
+
+  possibleDuplicate Boolean @default(false) @map("possible_duplicate")
+
+  history OrderHistory[]
+
+  @@index([stage])
+  @@map("orders")
+}
+
+/// One row for each change made in the app. Rows are only ever added.
+model OrderHistory {
+  id        Int        @id @default(autoincrement())
+  orderId   Int        @map("order_id")
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      ChangeType
+  fromStage Stage      @map("from_stage")
+  toStage   Stage      @map("to_stage")
+  /// Why the order was put on hold. Only used by HELD.
+  reason    String?
+  changedBy String     @map("changed_by")
+  /// The app's "today" when the change was made.
+  changedOn DateTime   @map("changed_on") @db.Date
+  /// The real clock time.
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId, id])
+  @@map("order_history")
+}

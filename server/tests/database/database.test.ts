@@ -62,6 +62,6 @@ describe('GET /api/health', () => {
   it('answers 404 in JSON for an unknown address', async () => {
     const response = await request(app).get('/api/nope');
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'Not found' });
+    expect(response.body.error.code).toBe('NOT_FOUND');
   });
 });

@@ -9,6 +9,6 @@ export default defineConfig({
   server: {
     port: 5173,
     // The browser calls /api on the same address, and Vite passes it to the server.
-    proxy: { '/api': 'http://localhost:4000' },
+    proxy: { '/api': process.env.API_URL ?? 'http://localhost:4000' },
   },
 });

@@ -25,3 +25,8 @@ export function getUrgency(stage: Stage, dueOn: IsoDate, today: IsoDate): Urgenc
   if (dueOn <= addWorkingDays(today, AT_RISK_DAYS)) return 'AT_RISK';
   return 'ON_TRACK';
 }
+
+/** The customer needs the document before we have promised it, so being on time is not enough. */
+export function isNeededBeforeDue(stage: Stage, neededBy: IsoDate | null, dueOn: IsoDate): boolean {
+  return stage !== 'DELIVERED' && neededBy !== null && neededBy < dueOn;
+}

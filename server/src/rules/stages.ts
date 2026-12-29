@@ -11,9 +11,30 @@ export interface StageState {
   holdReason: string | null;
 }
 
+export interface AllowedActions {
+  /** The stage the order can move to now, or null if it cannot move. */
+  advanceTo: Stage | null;
+  canHold: boolean;
+  canResume: boolean;
+}
+
 /** Thrown when a move breaks a rule. The message is safe to show to the operations team. */
 export class StageRuleError extends Error {
   override name = 'StageRuleError';
+}
+
+function nextStage(stage: Stage): Stage | null {
+  if (stage === 'ON_HOLD') return null;
+  return STAGE_FLOW[STAGE_FLOW.indexOf(stage) + 1] ?? null;
+}
+
+/** What can be done with an order now, so the pages know which buttons to show. */
+export function getAllowedActions(stage: Stage): AllowedActions {
+  return {
+    advanceTo: nextStage(stage),
+    canHold: stage !== 'ON_HOLD' && stage !== 'DELIVERED',
+    canResume: stage === 'ON_HOLD',
+  };
 }
 
 /** Moves an order to the next stage. */
@@ -21,7 +42,7 @@ export function advance(order: StageState): StageState {
   if (order.stage === 'ON_HOLD') {
     throw new StageRuleError('This order is on hold. Take it off hold before moving it.');
   }
-  const next = STAGE_FLOW[STAGE_FLOW.indexOf(order.stage) + 1];
+  const next = nextStage(order.stage);
   if (!next) {
     throw new StageRuleError('This order is already delivered.');
   }

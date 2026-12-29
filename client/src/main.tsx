@@ -3,16 +3,33 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
-import { SetupPage } from './pages/SetupPage';
+import { Layout } from './components/Layout';
+import { ApiError } from './lib/api';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { OrderPage } from './pages/OrderPage';
+import { OrdersPage } from './pages/OrdersPage';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Retry connection and server problems once. A 4xx answer will not change by asking again.
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+    },
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      {/* Without transitions, so the search box, which is kept in the address, updates as you type. */}
+      <BrowserRouter useTransitions={false}>
         <Routes>
-          <Route path="/" element={<SetupPage />} />
+          <Route element={<Layout />}>
+            <Route index element={<OrdersPage />} />
+            <Route path="orders/:reference" element={<OrderPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

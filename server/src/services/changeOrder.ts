@@ -1,0 +1,91 @@
+import { config } from '../config';
+import { db } from '../db';
+import { ApiError } from '../errors';
+import { advance, hold, resume, type StageState } from '../rules/stages';
+import { fromIsoDate } from '../rules/workingDays';
+import { toOrderDetail } from './orderView';
+
+export type OrderAction =
+  | { type: 'ADVANCED' }
+  | { type: 'HELD'; reason: string }
+  | { type: 'RESUMED' };
+
+export interface ChangeRequest {
+  reference: string;
+  action: OrderAction;
+  /** The version of the order the person was looking at. */
+  version: number;
+  actor: string;
+}
+
+const withHistory = { history: { orderBy: { id: 'desc' } } } as const;
+
+function applyRules(order: StageState, action: OrderAction): StageState {
+  switch (action.type) {
+    case 'ADVANCED':
+      return advance(order);
+    case 'HELD':
+      return hold(order, action.reason);
+    case 'RESUMED':
+      return resume(order);
+  }
+}
+
+function notFound(): ApiError {
+  return new ApiError(404, 'NOT_FOUND', 'There is no order with this reference.');
+}
+
+function staleOrder(): ApiError {
+  return new ApiError(
+    409,
+    'STALE_ORDER',
+    'This order has changed since you opened it. Check its current stage and try again.',
+  );
+}
+
+export async function getOrder(reference: string) {
+  const order = await db.order.findUnique({ where: { reference }, include: withHistory });
+  if (!order) throw notFound();
+  return toOrderDetail(order, config.today);
+}
+
+/** Changes the order and writes its history together: either both are saved or neither is. */
+export async function changeOrder({ reference, action, version, actor }: ChangeRequest) {
+  return db.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { reference } });
+    if (!order) throw notFound();
+    if (order.version !== version) throw staleOrder();
+
+    const next = applyRules(order, action);
+    const today = fromIsoDate(config.today);
+
+    // Two requests can both pass the check above at the same moment. Only one of them can
+    // match the version here, because the first one to finish changes it.
+    const { count } = await tx.order.updateMany({
+      where: { id: order.id, version },
+      data: {
+        stage: next.stage,
+        heldFrom: next.heldFrom,
+        holdReason: next.holdReason,
+        stageSince: today,
+        version: { increment: 1 },
+      },
+    });
+    if (count === 0) throw staleOrder();
+
+    await tx.orderHistory.create({
+      data: {
+        orderId: order.id,
+        type: action.type,
+        fromStage: order.stage,
+        toStage: next.stage,
+        reason: action.type === 'HELD' ? next.holdReason : null,
+        changedBy: actor,
+        changedOn: today,
+      },
+    });
+
+    const updated = await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: withHistory });
+    return toOrderDetail(updated, config.today);
+  });
+}

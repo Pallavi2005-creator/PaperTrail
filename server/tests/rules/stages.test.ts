@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { advance, hold, resume, STAGE_FLOW, type Stage, type StageState } from '../../src/rules/stages';
+import {
+  advance,
+  getAllowedActions,
+  hold,
+  resume,
+  STAGE_FLOW,
+  type Stage,
+  type StageState,
+} from '../../src/rules/stages';
 
 function at(stage: Stage): StageState {
   return { stage, heldFrom: null, holdReason: null };
@@ -64,5 +72,24 @@ describe('hold and resume', () => {
   it('can resume an order whose hold reason is missing (PT-1009)', () => {
     const order: StageState = { stage: 'ON_HOLD', heldFrom: 'DOCS_CHECKED', holdReason: null };
     expect(resume(order).stage).toBe('DOCS_CHECKED');
+  });
+});
+
+describe('getAllowedActions', () => {
+  // The buttons and the rules must agree, or the page would offer a move the server rejects.
+  it.each([...STAGE_FLOW, 'ON_HOLD'] as const)('matches what the rules accept at %s', (stage) => {
+    const order: StageState = stage === 'ON_HOLD' ? heldAtSubmitted : at(stage);
+    const actions = getAllowedActions(stage);
+    const accepts = (move: () => unknown) => {
+      try {
+        move();
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(actions.advanceTo !== null).toBe(accepts(() => advance(order)));
+    expect(actions.canHold).toBe(accepts(() => hold(order, 'A reason')));
+    expect(actions.canResume).toBe(accepts(() => resume(order)));
   });
 });

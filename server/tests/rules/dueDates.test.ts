@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sampleOrders from '../../prisma/data/orders.json';
 import { config } from '../../src/config';
-import { getDueDate, getUrgency } from '../../src/rules/dueDates';
+import { getDueDate, getUrgency, isNeededBeforeDue } from '../../src/rules/dueDates';
 import { prepareOrders } from '../../src/services/prepareOrders';
 
 describe('getDueDate', () => {
@@ -58,5 +58,16 @@ describe('sample orders on 11 January 2027', () => {
     expect(referencesWith('AT_RISK')).toEqual(['PT-1002', 'PT-1003', 'PT-1007', 'PT-1008']);
     expect(referencesWith('ON_TRACK')).toEqual(['PT-1004', 'PT-1006', 'PT-1011']);
     expect(referencesWith('DELIVERED')).toEqual(['PT-1005']);
+  });
+});
+
+describe('isNeededBeforeDue', () => {
+  it.each([
+    ['the day before the due date', 'RECEIVED', '2027-01-12', true],
+    ['on the due date', 'RECEIVED', '2027-01-13', false],
+    ['no needed-by date', 'RECEIVED', null, false],
+    ['already delivered', 'DELIVERED', '2027-01-12', false],
+  ] as const)('%s', (_case, stage, neededBy, expected) => {
+    expect(isNeededBeforeDue(stage, neededBy, '2027-01-13')).toBe(expected);
   });
 });

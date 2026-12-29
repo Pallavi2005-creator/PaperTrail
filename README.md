@@ -2,7 +2,7 @@
 
 An order tracker for a team that helps people get official documents.
 
-**Status:** Phase 1 of 4 is done: project setup, database, sample data, business rules and tests. The order list, order actions and customer page are not built yet.
+**Status:** Phases 1 and 2 of 4 are done: the business rules, the API, the order list, and the order page with its actions and history. The customer status page and the Part 2 feature are not built yet.
 
 ## Run it
 
@@ -15,6 +15,8 @@ npm run dev
 ```
 
 Then open http://localhost:5173. `npm run setup` installs packages, starts the databases and loads the sample orders. Running it again resets the orders.
+
+After pulling changes to the database schema, run `npm run db:migrate -w server`. It keeps your orders.
 
 ### Without Docker
 
@@ -39,6 +41,16 @@ On a new clone, run `npm install` once before `npm run db:local`.
 | `server/prisma` | Database schema, migration, sample data and seed script |
 | `server/tests` | Tests |
 | `client/src` | React app. It only shows results and calls the API |
+
+## API
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/orders?stage=&urgency=&search=` | Lists orders. `urgency` is `LATE` or `AT_RISK` |
+| `GET /api/orders/:reference` | One order, its allowed actions and its history |
+| `POST /api/orders/:reference/advance` | Moves it to the next stage. Body: `actor`, `version` |
+| `POST /api/orders/:reference/hold` | Puts it on hold. Body: `actor`, `version`, `reason` |
+| `POST /api/orders/:reference/resume` | Takes it off hold. Body: `actor`, `version` |
 
 Choices made where the brief was unclear are in [DECISIONS.md](DECISIONS.md).
 

@@ -49,6 +49,9 @@ model Order {
 
   possibleDuplicate Boolean @default(false) @map("possible_duplicate")
 
+  /// Goes up by 1 on every change. A request made with an old version is rejected.
+  version Int @default(1)
+
   history OrderHistory[]
 
   @@index([stage])

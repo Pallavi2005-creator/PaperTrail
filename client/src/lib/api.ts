@@ -1,9 +1,66 @@
-/** Calls our API and returns the JSON, or throws an error with the server's message. */
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api${path}`);
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? `Request failed (${response.status})`);
+import type { OrderDetail, OrderList } from './types';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
   }
-  return response.json();
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, init);
+  } catch (error) {
+    // A request we cancelled ourselves is not a connection problem.
+    if (init?.signal?.aborted) throw error;
+    throw new ApiError(0, 'OFFLINE', 'Could not reach the server. Check your connection and try again.');
+  }
+  // When the server is down, the reply may not be JSON.
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body === null) {
+    throw new ApiError(
+      response.status,
+      body?.error?.code ?? 'UNKNOWN',
+      body?.error?.message ?? 'The server is not responding. Try again in a moment.',
+    );
+  }
+  return body;
+}
+
+export interface OrderFilters {
+  stage: string;
+  urgency: string;
+  search: string;
+}
+
+export function fetchOrders(filters: OrderFilters, signal: AbortSignal) {
+  const used = Object.entries(filters).filter(([, value]) => value !== '');
+  return request<OrderList>(`/orders?${new URLSearchParams(used)}`, { signal });
+}
+
+export function fetchOrder(reference: string, signal: AbortSignal) {
+  return request<OrderDetail>(`/orders/${encodeURIComponent(reference)}`, { signal });
+}
+
+export type OrderAction = 'advance' | 'hold' | 'resume';
+
+export interface ChangeOrder {
+  reference: string;
+  action: OrderAction;
+  actor: string;
+  /** The version on screen. The server rejects the change if the order has moved on since. */
+  version: number;
+  reason?: string;
+}
+
+export function changeOrder({ reference, action, ...body }: ChangeOrder) {
+  return request<OrderDetail>(`/orders/${encodeURIComponent(reference)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 }

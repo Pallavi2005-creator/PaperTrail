@@ -1,27 +1,30 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-/* shadcn/ui colours (neutral theme). Components use these names, not raw colours. */
+/* The app is light only. Without this, `dark:` styles would follow the computer's own setting. */
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn/ui colours names with our own calm blue-grey values. Components use these names, not raw colours. */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.985 0.003 240);
+  --foreground: oklch(0.23 0.02 250);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.23 0.02 250);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.23 0.02 250);
+  --primary: oklch(0.42 0.075 235);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.51 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: oklch(0.965 0.005 240);
+  --muted-foreground: oklch(0.48 0.02 250);
+  --accent: oklch(0.96 0.01 235);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.91 0.008 240);
+  --input: oklch(0.85 0.012 240);
+  --ring: oklch(0.6 0.08 235);
 }
 
 @theme inline {

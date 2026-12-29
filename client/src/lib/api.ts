@@ -1,4 +1,4 @@
-import type { OrderDetail, OrderList, TrackedOrder } from './types';
+import type { OrderDetail, OrderList, TodaysPicks, TrackedOrder } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -44,6 +44,10 @@ export function fetchOrders(filters: OrderFilters, signal: AbortSignal) {
 
 export function fetchOrder(reference: string, signal: AbortSignal) {
   return request<OrderDetail>(`/orders/${encodeURIComponent(reference)}`, { signal });
+}
+
+export function fetchTodaysPicks(signal: AbortSignal) {
+  return request<TodaysPicks>('/today', { signal });
 }
 
 export type OrderAction = 'advance' | 'hold' | 'resume';

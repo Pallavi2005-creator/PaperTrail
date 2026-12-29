@@ -1,4 +1,16 @@
-# Local databases only. The app itself runs with `npm run dev`.
+# docker compose up --build -d     starts everything at http://localhost:5173
+# docker compose run --rm tests    runs all the server tests
+
+# The API, the worker, the setup and the tests use the same image, built from server/Dockerfile.
+x-server: &server
+  build:
+    context: .
+    dockerfile: server/Dockerfile
+  init: true
+  environment: &server-environment
+    DATABASE_URL: postgresql://papertrail:papertrail@postgres:5432/papertrail
+    REDIS_URL: redis://redis:6379
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -17,10 +29,9 @@ services:
       timeout: 3s
       retries: 20
 
-  # Not used by the code yet: BullMQ will use it in a later phase.
   redis:
     image: redis:8-alpine
-    # BullMQ must never lose a job to eviction.
+    # BullMQ needs noeviction, so that no job is ever thrown away.
     command: ["redis-server", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:6379:6379"
@@ -29,6 +40,61 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  # Runs once and stops: creates the tables, then loads the sample orders if there are none.
+  setup:
+    <<: *server
+    command: ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts --if-empty"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *server
+    environment:
+      <<: *server-environment
+      # Requests come through nginx, which passes on the visitor's address.
+      TRUST_PROXY: "1"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  # Redis is not listed as needed: the worker waits for it, and the API works without it.
+  worker:
+    <<: *server
+    command: ["npx", "tsx", "src/worker.ts"]
+    restart: unless-stopped
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - "127.0.0.1:5173:80"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Only starts when asked for. Uses its own database, papertrail_test.
+  tests:
+    <<: *server
+    profiles: ["tests"]
+    command: ["npx", "vitest", "run"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   postgres-data:

@@ -1,0 +1,36 @@
+# Runs the same two commands as the README, from a clean checkout.
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start everything
+        run: docker compose up --build -d
+      - name: Run the tests
+        run: docker compose run --rm tests
+      - name: Check the running app
+        run: |
+          curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:5173/api/health
+          curl --fail --silent http://localhost:5173/today | grep PaperTrail
+          curl --fail --silent http://localhost:5173/api/today | grep PT-1010
+          curl --fail --silent --json '{"actor":"CI","version":1}' http://localhost:5173/api/orders/PT-1010/advance
+          sleep 5
+          docker compose logs worker | grep 'PT-1010: Your order has been delivered'
+      - name: Check that starting again keeps the changes
+        run: |
+          docker compose down
+          docker compose up -d
+          curl --fail --retry 10 --retry-delay 2 --retry-all-errors --silent http://localhost:5173/api/orders/PT-1010 | grep DELIVERED
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs

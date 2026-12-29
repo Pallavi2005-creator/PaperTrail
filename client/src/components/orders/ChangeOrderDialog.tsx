@@ -71,6 +71,7 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
       localStorage.setItem(NAME_KEY, actor.trim());
       queryClient.setQueryData(['order', order.reference], updated);
       queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['today'] });
       toast.success(`${updated.reference} is now: ${STAGE_LABELS[updated.stage]}`);
       onClose();
     },
@@ -80,6 +81,7 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
       if (error instanceof ApiError && error.code === 'STALE_ORDER') {
         queryClient.invalidateQueries({ queryKey: ['order', order.reference] });
         queryClient.invalidateQueries({ queryKey: ['orders'] });
+        queryClient.invalidateQueries({ queryKey: ['today'] });
         toast.error(error.message);
         onClose();
       }

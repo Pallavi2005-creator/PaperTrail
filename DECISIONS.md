@@ -61,4 +61,14 @@ What I chose where the brief or the data was unclear, and why.
 36. **A failed message is tried 5 times** over about 15 seconds, then marked `FAILED` with its error. To send it again, set its `status` back to `PENDING`.
 37. **Duplicates are blocked in three places:** one outbox row per change, one job per row, and a row lock while sending. One gap is left: if the worker crashes after sending but before saving, the message is sent again. A real email service would use the `idempotencyKey` to ignore the repeat.
 38. **Messages are sent one at a time, in order.** If one fails and waits to be tried again, a later one can overtake it.
-39. **Before going online:** the operations pages need a login, and Express's `trust proxy` must be set, or all customers would share one lookup limit.
+39. **Before going online:** the operations pages need a login, and Express's `trust proxy` must match the hosting, or all customers would share one lookup limit.
+
+## Today's 10 and Docker (Phase 4)
+
+40. **Today's 10 uses fixed rules and no AI**, so the same orders always give the same list and every pick can be explained.
+41. **The score is urgency plus action.** Late orders get 50 points plus 5 for each working day late, up to 25 extra, so one very old order does not hide the rest. The points are my judgement. They are in one place, `server/src/rules/priority.ts`.
+42. **The deadline is the earlier of the due date and the needed-by date.** This is what puts PT-1011 on the list: it is due on 22 January but needed on 14 January.
+43. **Some orders are left out because there is nothing useful to do.** Submitted orders appear only when the deadline is within 2 working days or has passed. Orders on hold appear for the same reason, or when the hold has no reason recorded, or after 3 working days.
+44. **Possible duplicates each take a place**, with a note to check that first. Combining them would assume they are the same order.
+45. **Docker loads the sample orders only when there are none**, so starting the app again does not undo the team's changes.
+46. **In Docker, only nginx can reach the API**, and it replaces the address header a visitor sends. So nobody can fake their address to get around the lookup limit.

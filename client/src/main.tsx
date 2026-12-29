@@ -8,6 +8,7 @@ import { ApiError } from './lib/api';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderPage } from './pages/OrderPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { TodayPage } from './pages/TodayPage';
 import { TrackPage } from './pages/TrackPage';
 
 const queryClient = new QueryClient({
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="track" element={<TrackPage />} />
           <Route element={<Layout />}>
             <Route index element={<OrdersPage />} />
+            <Route path="today" element={<TodayPage />} />
             <Route path="orders/:reference" element={<OrderPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

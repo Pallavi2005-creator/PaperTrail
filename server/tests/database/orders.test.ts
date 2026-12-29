@@ -77,6 +77,20 @@ describe('GET /api/orders', () => {
   });
 });
 
+describe('GET /api/today', () => {
+  it('gives the picks with their scores, and changes when an order moves', async () => {
+    const before = await api.get('/api/today').expect(200);
+    expect(before.body).toMatchObject({ openCount: 11, nextCount: 0, nothingToDo: ['PT-1006'] });
+    expect(before.body.picks).toHaveLength(10);
+    expect(before.body.picks[0]).toMatchObject({ reference: 'PT-1010', priority: { score: 75 } });
+
+    await post('PT-1010', 'advance', { actor, version: 1 }).expect(200); // Delivered.
+    const after = await api.get('/api/today').expect(200);
+    expect(after.body.picks[0].reference).toBe('PT-1012');
+    expect(after.body.openCount).toBe(10);
+  });
+});
+
 describe('changing an order', () => {
   it('advances one stage and records who did it', async () => {
     const response = await post('PT-1001', 'advance', { actor: ' Ravi ', version: 1 }).expect(200);

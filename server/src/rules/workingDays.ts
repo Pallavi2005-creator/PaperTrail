@@ -30,3 +30,15 @@ export function addWorkingDays(start: IsoDate, count: number): IsoDate {
   }
   return toIsoDate(date);
 }
+
+/** Counts the working days after `start`, up to and including `end`. Zero if `end` is not later. */
+export function countWorkingDays(start: IsoDate, end: IsoDate): number {
+  const date = fromIsoDate(start);
+  const last = fromIsoDate(end);
+  let count = 0;
+  while (date < last) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    if (isWorkingDay(date)) count += 1;
+  }
+  return count;
+}

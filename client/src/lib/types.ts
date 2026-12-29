@@ -38,6 +38,20 @@ export interface OrderDetail extends Order {
   history: HistoryEntry[];
 }
 
+export interface Pick extends Order {
+  priority: { score: number; urgencyPoints: number; actionPoints: number; reason: string; action: string };
+}
+
+export interface TodaysPicks {
+  today: string;
+  openCount: number;
+  picks: Pick[];
+  /** Orders worth doing that did not fit in the 10. */
+  nextCount: number;
+  /** References of open orders with nothing useful to do today. */
+  nothingToDo: string[];
+}
+
 /** What a customer sees. The server writes all the words. */
 export interface TrackedOrder {
   reference: string;

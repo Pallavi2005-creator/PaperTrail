@@ -1,69 +1,100 @@
 # PaperTrail
 
-An order tracker for a team that helps people get official documents.
+An order tracker for a team that helps people get official documents. The operations team sees which orders are late and what to work on today. Customers can check where their order is.
 
-**Status:** Phases 1 to 3 of 4 are done: the business rules, the API, the operations pages, the customer status page and customer notifications. The Part 2 feature is not built yet.
+Built with React, Express, Prisma, PostgreSQL, BullMQ and Redis, all in TypeScript.
 
 ## Run it
 
-You need Node.js 22 or newer, and Docker.
+You only need Docker, with ports 5173, 5432 and 6379 free.
 
 ```
-npm run setup
-npm test
-npm run dev
+docker compose up --build -d
+docker compose run --rm tests
 ```
 
-Then open http://localhost:5173 for the operations team, or http://localhost:5173/track for customers. Simulated notifications appear in the terminal, marked `worker`. `npm run setup` installs packages, starts the databases and loads the sample orders. Running it again resets the orders.
+The first command starts everything, creates the tables and loads the sample orders. The second runs all the tests, in a separate database.
 
-After pulling changes to the database schema, run `npm run db:migrate -w server`. It keeps your orders.
+| Page | Address |
+| --- | --- |
+| Orders | http://localhost:5173 |
+| Today's 10 (Part 2) | http://localhost:5173/today |
+| Customer status page | http://localhost:5173/track (try `PT-1006` and `tom.becker@example.com`) |
 
-### Without Docker (Windows)
+- See the simulated customer notifications: `docker compose logs -f worker`
+- Go back to the sample orders: `docker compose exec api npx tsx prisma/seed.ts`
+- Stop: `docker compose down`. Your changes are kept. Add `-v` to delete them.
 
-Redis for Windows is called Memurai. Unpack it once, with no installer or admin rights. Downloading it accepts its licence, which is for development only.
+Today is fixed at 11 January 2027, in one place: [`server/src/config.ts`](server/src/config.ts).
 
-```
-winget download --id Memurai.MemuraiDeveloper --exact --download-directory "$HOME\.papertrail\download"
-```
+To work on the code without rebuilding containers, or without Docker, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-```
-msiexec /a (Get-Item "$HOME\.papertrail\download\*.msi").FullName /qn TARGETDIR="$HOME\.papertrail\memurai"
-```
+## Choices where the rules or data were unclear
 
-Run `npm install` once. Then keep each of these open in its own terminal:
+The ones that matter most. All of them, with reasons, are in [DECISIONS.md](DECISIONS.md).
 
-```
-npm run db:local
-```
+- **A hold does not pause the target.** Otherwise a hold would hide a late order. PT-1009 is on hold and late.
+- **Due today is at risk, not late.** An order is late from the next day.
+- **An order received at a weekend** has Monday as day 1 (PT-1006).
+- **PT-1007 and PT-1008 look like the same order.** Both are kept and flagged, because a person should decide.
+- **PT-1009 is on hold with no reason.** It is shown as missing, not invented. New holds must have a reason.
+- **PT-1003's email had capitals and a space.** Emails are cleaned when loaded and when a customer types one.
+- **The needed-by date never changes the due date.** The team sees a warning when it is earlier, and it counts in Today's 10.
+- **Customers never see** the hold reason, staff names, history, or the late, at-risk and duplicate flags. A wrong reference and a wrong email give the same error.
+- **Two people cannot overwrite each other.** A change made from an out-of-date page, or by a double click, is refused.
 
-```
-npm run redis:local
-```
+## Part 2: which 10 orders?
 
-In a third terminal:
+<!-- part2:start -->
+**How it picks.** Each open order gets a score: how urgent it is, plus whether the team can act on it today. Urgency uses the due date or the customer's needed-by date, whichever is earlier, and late orders get the most points. An order ready to deliver gets 20 extra points and one the team can move themselves gets 15. One that only needs chasing gets none. Orders waiting on someone else are left out until a deadline is near or a hold has lasted three days. Every pick shows its reason and points, so she can disagree with it. I chose fixed rules because she must be able to trust and question the list.
 
-```
-npm run setup:local
-npm test
-npm run dev
-```
+**Where it picks badly.** It does not know she already chased an order. If she calls the outside office about PT-1001 today, it ranks just as high tomorrow, though there is nothing new to do.
 
-Both keep their files in `.papertrail` in your home folder.
+**What I would ask her first.**
+- Which orders did you pick yesterday, and why?
+- Do some orders take five minutes and others an hour?
+- Is it worse to miss our target or the customer's date?
+- How often do you chase the outside office?
+<!-- part2:end -->
 
-## Where things are
+The points are in one file: [`server/src/rules/priority.ts`](server/src/rules/priority.ts).
+
+## The tool that was new to me: BullMQ
+
+It sends the customer notifications in the background. The code is in [`server/src/notifications`](server/src/notifications).
+
+- **How I learned it:** _TODO: write this yourself._
+- **One thing that confused me:** _TODO: write this yourself._
+
+## How I used AI
+
+I used Claude Code. I split the work into four phases and wrote a prompt for each. It wrote most of the code, tests and documents, and explained them to me. I approved the Part 2 scoring before it was built.
+
+- **What I checked:** _TODO: write what you really checked._
+- **One thing it got wrong, or that I changed:** _TODO: write a real example._
+
+## What is unfinished, and what I would do next
+
+- **No login.** Anyone who can open the operations pages can change orders and type any name. This must come before putting it online.
+- **Notifications are only written to a log.** A real email service is the next step. If the worker crashes just after sending, one message could be sent twice.
+- **A notification that fails 5 times** is marked `FAILED` in the database, but no page shows it.
+- **Today's 10 has no "I chased this" button**, which would fix the bad case above.
+- **The pages have no automated tests.** They were checked by hand. The server's rules and API do have tests.
+- **A late customer is not told their order is late.** They only stop seeing a target date. I would ask the operations lead what to say.
+
+**Time spent:** _TODO: your real hours._
+
+## How the code is organised
 
 | Folder | What it holds |
 | --- | --- |
-| `server/src/rules` | Business rules: working days, due dates, late and at risk, stage moves |
+| `server/src/rules` | Business rules as plain functions, with no database or web code |
 | `server/src/services` | Work that uses the database |
-| `server/src/notifications` | The outbox relay, the BullMQ queue and the worker |
-| `server/src/routes` | API addresses |
-| `server/src/config.ts` | Settings, including "today" |
-| `server/prisma` | Database schema, migration, sample data and seed script |
+| `server/src/routes` | API addresses and input checks |
+| `server/src/notifications` | The outbox, the BullMQ queue and the worker |
+| `server/prisma` | Database schema, migrations and sample data |
 | `server/tests` | Tests |
-| `client/src` | React app. It only shows results and calls the API |
-
-## API
+| `client/src` | The React pages. They show what the API returns and hold no rules |
 
 | Request | What it does |
 | --- | --- |
@@ -72,13 +103,5 @@ Both keep their files in `.papertrail` in your home folder.
 | `POST /api/orders/:reference/advance` | Moves it to the next stage. Body: `actor`, `version` |
 | `POST /api/orders/:reference/hold` | Puts it on hold. Body: `actor`, `version`, `reason` |
 | `POST /api/orders/:reference/resume` | Takes it off hold. Body: `actor`, `version` |
+| `GET /api/today` | Today's 10, with scores and reasons |
 | `POST /api/track` | What a customer sees. Body: `reference`, `email` |
-
-Choices made where the brief was unclear are in [DECISIONS.md](DECISIONS.md).
-
-## To write before submitting
-
-- [ ] Part 2 explanation (up to 200 words)
-- [ ] The tool that was new to me, how I learned it, and one thing that confused me
-- [ ] How I used AI: what it did, what I checked, and one thing it got wrong or I changed
-- [ ] What is unfinished, what I would do next, and time spent

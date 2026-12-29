@@ -11,7 +11,7 @@
     "client"
   ],
   "scripts": {
-    "setup": "npm install && docker compose up -d --wait && npm run db:prepare",
+    "setup": "npm install && docker compose up -d --wait postgres redis && npm run db:prepare",
     "setup:local": "npm install && npm run db:prepare",
     "db:prepare": "node scripts/ensure-env.mjs && npm run db:migrate -w server && npm run db:seed -w server",
     "db:local": "npm run db:local -w server",

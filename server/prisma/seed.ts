@@ -4,9 +4,21 @@ import { getDueDate, getUrgency } from '../src/rules/dueDates';
 import { toIsoDate } from '../src/rules/workingDays';
 import { loadSampleOrders } from '../src/services/loadSampleOrders';
 
-try {
-  await loadSampleOrders();
+// Docker passes this, so that starting the app again does not undo the team's changes.
+const onlyIfEmpty = process.argv.includes('--if-empty');
 
+try {
+  if (onlyIfEmpty && (await db.order.count()) > 0) {
+    console.log('There are orders already, so the sample orders were not loaded.');
+  } else {
+    await loadSampleOrders();
+    await printOrders();
+  }
+} finally {
+  await db.$disconnect();
+}
+
+async function printOrders() {
   // Read the orders back and print them, so the result is easy to check by eye.
   const orders = await db.order.findMany({ orderBy: { reference: 'asc' } });
   console.log(`Loaded ${orders.length} orders. Today is ${config.today}.`);
@@ -26,6 +38,4 @@ try {
       };
     }),
   );
-} finally {
-  await db.$disconnect();
 }

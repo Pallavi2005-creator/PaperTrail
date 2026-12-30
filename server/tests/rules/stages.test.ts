@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance,
+  chase,
   getAllowedActions,
   hold,
   resume,
@@ -91,5 +92,6 @@ describe('getAllowedActions', () => {
     expect(actions.advanceTo !== null).toBe(accepts(() => advance(order)));
     expect(actions.canHold).toBe(accepts(() => hold(order, 'A reason')));
     expect(actions.canResume).toBe(accepts(() => resume(order)));
+    expect(actions.canChase).toBe(accepts(() => chase(order)));
   });
 });

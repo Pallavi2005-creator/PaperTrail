@@ -46,13 +46,13 @@ The ones that matter most. All of them, with reasons, are in [DECISIONS.md](DECI
 ## Part 2: which 10 orders?
 
 <!-- part2:start -->
-**How it picks.** Each open order gets a score: how urgent it is, plus whether the team can act on it today. Urgency uses the due date or the customer's needed-by date, whichever is earlier, and late orders get the most points. An order ready to deliver gets 20 extra points and one the team can move themselves gets 15. One that only needs chasing gets none. Orders waiting on someone else are left out until a deadline is near or a hold has lasted three days. Every pick shows its reason and points, so she can disagree with it. I chose fixed rules because she must be able to trust and question the list.
+**How it picks.** Each open order gets a score: how urgent it is, plus whether the team can act on it today. Urgency uses the due date or the customer's needed-by date, whichever is earlier, and late orders get the most points. An order ready to deliver gets 20 extra points, one the team can move gets 15, and one that only needs chasing gets none. Orders waiting on someone else are left out until a deadline is near or a hold has lasted three days. After she chases one, it leaves the list for two working days. Every pick shows its reason and points. I chose fixed rules so she can question the list.
 
-**Where it picks badly.** It does not know she already chased an order. If she calls the outside office about PT-1001 today, it ranks just as high tomorrow, though there is nothing new to do.
+**Where it picks badly.** It does not know how long work takes. A five-minute check and a three-hour problem can score the same, so she could finish two slow orders while five quick ones become late.
 
 **What I would ask her first.**
 - Which orders did you pick yesterday, and why?
-- Do some orders take five minutes and others an hour?
+- Which orders are quick, and which take hours?
 - Is it worse to miss our target or the customer's date?
 - How often do you chase the outside office?
 <!-- part2:end -->
@@ -78,7 +78,7 @@ I used Claude Code. I split the work into four phases and wrote a prompt for eac
 - **No login.** Anyone who can open the operations pages can change orders and type any name. This must come before putting it online.
 - **Notifications are only written to a log.** A real email service is the next step. If the worker crashes just after sending, one message could be sent twice.
 - **A notification that fails 5 times** is marked `FAILED` in the database, but no page shows it.
-- **Today's 10 has no "I chased this" button**, which would fix the bad case above.
+- **Today's 10 ignores how long work takes**, the bad case above. I would ask her before guessing times.
 - **The pages have no automated tests.** They were checked by hand. The server's rules and API do have tests.
 - **A late customer is not told their order is late.** They only stop seeing a target date. I would ask the operations lead what to say.
 
@@ -103,5 +103,6 @@ I used Claude Code. I split the work into four phases and wrote a prompt for eac
 | `POST /api/orders/:reference/advance` | Moves it to the next stage. Body: `actor`, `version` |
 | `POST /api/orders/:reference/hold` | Puts it on hold. Body: `actor`, `version`, `reason` |
 | `POST /api/orders/:reference/resume` | Takes it off hold. Body: `actor`, `version` |
+| `POST /api/orders/:reference/chase` | Records that the team asked for an update. Body: `actor`, `version`, `note` |
 | `GET /api/today` | Today's 10, with scores and reasons |
 | `POST /api/track` | What a customer sees. Body: `reference`, `email` |

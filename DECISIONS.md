@@ -72,3 +72,6 @@ What I chose where the brief or the data was unclear, and why.
 44. **Possible duplicates each take a place**, with a note to check that first. Combining them would assume they are the same order.
 45. **Docker loads the sample orders only when there are none**, so starting the app again does not undo the team's changes.
 46. **In Docker, only nginx can reach the API**, and it replaces the address header a visitor sends. So nobody can fake their address to get around the lookup limit.
+47. **"I chased this" hides an order from Today's 10 for 2 working days**, even when it is late, because there is nothing new to do until the other side answers. It still shows as late on the Orders page. Two days is my guess and is one number in `priority.ts`.
+48. **Only submitted orders and orders on hold can be chased**, because only those wait on someone else. A chase needs a name and a note, and is saved in the history. It does not change the stage, and the customer is not told.
+49. **Moving an order to a new stage forgets the last chase**, because it was about the old stage. The history keeps it.

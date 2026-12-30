@@ -17,13 +17,14 @@ export interface Order {
   neededBy: string | null;
   urgency: Urgency;
   neededBeforeDue: boolean;
+  chasedOn: string | null;
   possibleDuplicate: boolean;
   version: number;
 }
 
 export interface HistoryEntry {
   id: number;
-  type: 'ADVANCED' | 'HELD' | 'RESUMED';
+  type: 'ADVANCED' | 'HELD' | 'RESUMED' | 'CHASED';
   fromStage: Stage;
   toStage: Stage;
   reason: string | null;
@@ -33,12 +34,16 @@ export interface HistoryEntry {
   createdAt: string;
 }
 
-export interface OrderDetail extends Order {
-  actions: { advanceTo: Stage | null; canHold: boolean; canResume: boolean };
+/** An order with what can be done to it now. */
+export interface ActionableOrder extends Order {
+  actions: { advanceTo: Stage | null; canHold: boolean; canResume: boolean; canChase: boolean };
+}
+
+export interface OrderDetail extends ActionableOrder {
   history: HistoryEntry[];
 }
 
-export interface Pick extends Order {
+export interface Pick extends ActionableOrder {
   priority: { score: number; urgencyPoints: number; actionPoints: number; reason: string; action: string };
 }
 

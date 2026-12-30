@@ -8,6 +8,7 @@ const today = '2027-01-11'; // Monday
 
 const samples: RankableOrder[] = prepareOrders(sampleOrders).map((order) => ({
   ...order,
+  chasedOn: null,
   dueOn: getDueDate(order.service, order.receivedOn),
 }));
 
@@ -21,6 +22,7 @@ function makeOrder(changes: Partial<RankableOrder> = {}): RankableOrder {
     neededBy: null,
     stageSince: '2027-01-11',
     holdReason: null,
+    chasedOn: null,
     possibleDuplicate: false,
     ...changes,
   };
@@ -118,6 +120,16 @@ describe('what the team can do today', () => {
     ['delivered late', { stage: 'DELIVERED', dueOn: '2027-01-08' }, false],
   ] as const)('%s', (_case, changes, expected) => {
     expect(rankOne(changes) !== undefined).toBe(expected);
+  });
+
+  it.each([
+    ['chased today', '2027-01-11', false],
+    ['chased 1 working day ago, over a weekend', '2027-01-08', false],
+    ['chased 2 working days ago', '2027-01-07', true],
+  ])('a late submitted order %s', (_case, chasedOn, expected) => {
+    const priority = rankOne({ stage: 'SUBMITTED', dueOn: '2027-01-06', chasedOn });
+    expect(priority !== undefined).toBe(expected);
+    if (priority) expect(priority.action).toMatch(/Last asked 2 working days ago/);
   });
 
   it('warns about a possible duplicate before asking for work on it', () => {

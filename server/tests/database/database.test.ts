@@ -47,7 +47,7 @@ describe('database constraints', () => {
       changedBy: 'Test',
       changedOn: fromIsoDate('2027-01-11'),
     } as const;
-    await expect(db.orderHistory.create({ data: entry })).rejects.toThrow('history_reason_only_for_holds');
+    await expect(db.orderHistory.create({ data: entry })).rejects.toThrow('history_reason_for_holds_and_chases');
     await expect(db.orderHistory.create({ data: { ...entry, reason: 'Missing form' } })).resolves.toBeTruthy();
   });
 });

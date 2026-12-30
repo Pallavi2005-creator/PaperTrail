@@ -1,5 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { BackButton } from '@/components/BackButton';
+import { Brand, Header } from '@/components/Header';
 import { CustomerSteps } from '@/components/track/CustomerSteps';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,11 +26,11 @@ export function TrackPage() {
   return (
     <>
       <title>Track your order · PaperTrail</title>
-      <header className="border-b bg-card">
-        <p className="mx-auto max-w-xl px-4 py-4 text-lg font-semibold tracking-tight text-primary">PaperTrail</p>
-      </header>
+      <Header brand={<Brand />} />
       <main className="mx-auto max-w-xl space-y-6 px-4 py-8">
         <div>
+          {/* No fallback: a real customer opens this page directly, and must not be led to the team's pages. */}
+          <BackButton />
           <h1 className="text-2xl font-semibold tracking-tight">Track your order</h1>
           <p className="text-muted-foreground">Enter your order reference and the email you ordered with.</p>
         </div>

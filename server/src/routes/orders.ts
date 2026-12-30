@@ -18,6 +18,7 @@ const changeBody = z.strictObject({
   version: z.int().positive(),
 });
 const holdBody = changeBody.extend({ reason: text(500).min(1, 'is required') });
+const chaseBody = changeBody.extend({ note: text(500).min(1, 'is required') });
 
 export const ordersRouter = Router();
 
@@ -46,4 +47,10 @@ ordersRouter.post('/:reference/resume', async (req, res) => {
   const { reference } = orderParams.parse(req.params);
   const { actor, version } = changeBody.parse(req.body);
   res.json(await changeOrder({ reference, actor, version, action: { type: 'RESUMED' } }));
+});
+
+ordersRouter.post('/:reference/chase', async (req, res) => {
+  const { reference } = orderParams.parse(req.params);
+  const { actor, version, note } = chaseBody.parse(req.body);
+  res.json(await changeOrder({ reference, actor, version, action: { type: 'CHASED', note } }));
 });

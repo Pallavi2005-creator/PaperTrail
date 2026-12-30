@@ -10,7 +10,7 @@ Notes for the recording. Say it in your own words.
 | 0:20–0:50 | Click **Late**, then **At risk**. Point at PT-1009 and PT-1007 | Late and at risk are worked out in working days. Two messy cases: a hold with no reason, and a possible duplicate. |
 | 0:50–1:30 | Open PT-1006. Put it on hold with a reason, then show its history and the worker's log | Every change records who and when. The customer gets a message, but not the reason. |
 | 1:30–1:55 | Customer page: a wrong email, then the right one for PT-1006 | What a customer sees, and what you chose to hide. A wrong email and a wrong reference give the same answer. |
-| 1:55–2:40 | Today's 10 | Part 2: urgency plus whether the team can act today. Read out one reason. Then the bad case: it does not know she already chased an order. |
+| 1:55–2:40 | Today's 10 | Part 2: urgency plus whether the team can act today. Read out one reason. Click **I chased this** on PT-1001 and show it leave the list. Then the bad case: it does not know how long each order takes. |
 | 2:40–3:35 | Code: `changeOrder.ts`, from `updateMany` to `outbox` | The code you are proudest of. The version check stops a double click. The order, its history and the message are saved together, so nothing is lost if Redis is down. |
 | 3:35–4:00 | README, unfinished section | BullMQ was new to you: one thing you learned. What is missing, such as login, and what you would do next. |
 

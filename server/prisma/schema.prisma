@@ -26,6 +26,7 @@ enum ChangeType {
   ADVANCED
   HELD
   RESUMED
+  CHASED
 }
 
 enum OutboxStatus {
@@ -53,6 +54,9 @@ model Order {
   /// Null on an ON_HOLD order means the reason is missing (see PT-1009).
   holdReason String? @map("hold_reason")
 
+  /// When the team last asked for an update at this stage. Cleared when the order moves.
+  chasedOn DateTime? @map("chased_on") @db.Date
+
   possibleDuplicate Boolean @default(false) @map("possible_duplicate")
 
   /// Goes up by 1 on every change. A request made with an old version is rejected.
@@ -72,7 +76,7 @@ model OrderHistory {
   type      ChangeType
   fromStage Stage      @map("from_stage")
   toStage   Stage      @map("to_stage")
-  /// Why the order was put on hold. Only used by HELD.
+  /// For HELD, why. For CHASED, a note on what happened. Otherwise empty.
   reason    String?
   changedBy String     @map("changed_by")
   /// The app's "today" when the change was made.

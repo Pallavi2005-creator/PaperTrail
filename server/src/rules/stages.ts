@@ -16,6 +16,8 @@ export interface AllowedActions {
   advanceTo: Stage | null;
   canHold: boolean;
   canResume: boolean;
+  /** The order is waiting on someone else, so the team can ask for an update. */
+  canChase: boolean;
 }
 
 /** Thrown when a move breaks a rule. The message is safe to show to the operations team. */
@@ -34,6 +36,7 @@ export function getAllowedActions(stage: Stage): AllowedActions {
     advanceTo: nextStage(stage),
     canHold: stage !== 'ON_HOLD' && stage !== 'DELIVERED',
     canResume: stage === 'ON_HOLD',
+    canChase: stage === 'SUBMITTED' || stage === 'ON_HOLD',
   };
 }
 
@@ -73,4 +76,12 @@ export function resume(order: StageState): StageState {
     throw new StageRuleError('The stage this order was held from is unknown.');
   }
   return { stage: order.heldFrom, heldFrom: null, holdReason: null };
+}
+
+/** Checks that asking for an update makes sense. The stage does not change. */
+export function chase(order: StageState): StageState {
+  if (!getAllowedActions(order.stage).canChase) {
+    throw new StageRuleError('Only a submitted order or an order on hold can be chased.');
+  }
+  return order;
 }

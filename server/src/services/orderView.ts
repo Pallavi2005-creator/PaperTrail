@@ -23,6 +23,7 @@ export function toOrderView(order: Order, today: IsoDate) {
     neededBy,
     urgency: getUrgency(order.stage, dueOn, today),
     neededBeforeDue: isNeededBeforeDue(order.stage, neededBy, dueOn),
+    chasedOn: order.chasedOn && toIsoDate(order.chasedOn),
     possibleDuplicate: order.possibleDuplicate,
     version: order.version,
   };

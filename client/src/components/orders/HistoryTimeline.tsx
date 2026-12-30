@@ -9,6 +9,8 @@ function describe(entry: HistoryEntry): string {
       return `Put on hold at ${STAGE_LABELS[entry.fromStage]}`;
     case 'RESUMED':
       return `Taken off hold, back to ${STAGE_LABELS[entry.toStage]}`;
+    case 'CHASED':
+      return 'Asked for an update';
   }
 }
 
@@ -29,7 +31,7 @@ export function HistoryTimeline({ history }: { history: HistoryEntry[] }) {
             className="absolute top-1.5 -left-[1.5625rem] size-2.5 rounded-full border-2 border-card bg-primary"
           />
           <p className="font-medium">{describe(entry)}</p>
-          {entry.reason && <p className="break-words whitespace-pre-line">Reason: {entry.reason}</p>}
+          {entry.reason && <p className="break-words whitespace-pre-line">{entry.type === 'HELD' ? 'Reason' : 'Note'}: {entry.reason}</p>}
           <p className="break-words text-muted-foreground">
             {entry.changedBy}, {formatDate(entry.changedOn)}
           </p>

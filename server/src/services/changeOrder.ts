@@ -1,14 +1,15 @@
 import { config } from '../config';
 import { db } from '../db';
 import { ApiError } from '../errors';
-import { advance, hold, resume, type StageState } from '../rules/stages';
+import { advance, chase, hold, resume, type StageState } from '../rules/stages';
 import { fromIsoDate } from '../rules/workingDays';
 import { toOrderDetail } from './orderView';
 
 export type OrderAction =
   | { type: 'ADVANCED' }
   | { type: 'HELD'; reason: string }
-  | { type: 'RESUMED' };
+  | { type: 'RESUMED' }
+  | { type: 'CHASED'; note: string };
 
 export interface ChangeRequest {
   reference: string;
@@ -28,7 +29,16 @@ function applyRules(order: StageState, action: OrderAction): StageState {
       return hold(order, action.reason);
     case 'RESUMED':
       return resume(order);
+    case 'CHASED':
+      return chase(order);
   }
+}
+
+/** What the person typed, for the changes that need it. */
+function getReason(action: OrderAction): string | null {
+  if (action.type === 'HELD') return action.reason;
+  if (action.type === 'CHASED') return action.note;
+  return null;
 }
 
 function notFound(): ApiError {
@@ -62,6 +72,7 @@ export async function changeOrder({ reference, action, version, actor }: ChangeR
 
     const next = applyRules(order, action);
     const today = fromIsoDate(config.today);
+    const isChase = action.type === 'CHASED';
 
     // Two requests can both pass the check above at the same moment. Only one of them can
     // match the version here, because the first one to finish changes it.
@@ -71,7 +82,8 @@ export async function changeOrder({ reference, action, version, actor }: ChangeR
         stage: next.stage,
         heldFrom: next.heldFrom,
         holdReason: next.holdReason,
-        stageSince: today,
+        stageSince: isChase ? order.stageSince : today,
+        chasedOn: isChase ? today : null,
         version: { increment: 1 },
       },
     });
@@ -83,11 +95,12 @@ export async function changeOrder({ reference, action, version, actor }: ChangeR
         type: action.type,
         fromStage: order.stage,
         toStage: next.stage,
-        reason: action.type === 'HELD' ? next.holdReason : null,
+        reason: getReason(action),
         changedBy: actor,
         changedOn: today,
         // The worker finds this row and sends the notification. See src/notifications.
-        outbox: { create: {} },
+        // Nothing changes for the customer when we chase, so they get no message.
+        outbox: isChase ? undefined : { create: {} },
       },
     });
 

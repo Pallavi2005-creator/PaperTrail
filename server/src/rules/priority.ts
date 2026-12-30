@@ -37,6 +37,8 @@ const ACTION_POINTS: Record<Stage, number> = {
 const CHASE_WITHIN_DAYS = 2;
 /** Follow up a hold once it has lasted this many working days. */
 const FOLLOW_UP_AFTER_DAYS = 3;
+/** After asking for an update, give the other side this many working days to answer. */
+const CHASE_AGAIN_AFTER_DAYS = 2;
 
 export interface RankableOrder {
   reference: string;
@@ -46,6 +48,7 @@ export interface RankableOrder {
   neededBy: IsoDate | null;
   stageSince: IsoDate;
   holdReason: string | null;
+  chasedOn: IsoDate | null;
   possibleDuplicate: boolean;
 }
 
@@ -90,6 +93,8 @@ function getUrgencyPoints({ isPast, days }: Deadline): number {
 }
 
 function canDoSomethingToday(order: RankableOrder, deadline: Deadline, today: IsoDate): boolean {
+  if (order.chasedOn && countWorkingDays(order.chasedOn, today) < CHASE_AGAIN_AFTER_DAYS) return false;
+
   const isPressing = deadline.isPast || deadline.days <= CHASE_WITHIN_DAYS;
   switch (order.stage) {
     case 'DELIVERED':
@@ -136,10 +141,14 @@ function describeAction(order: RankableOrder, today: IsoDate): string {
     case 'ON_HOLD':
       return order.holdReason === null
         ? 'Find out why it is on hold. No reason was recorded.'
-        : `Follow up the hold, now ${countDays(countWorkingDays(order.stageSince, today))} long: ${order.holdReason}`;
+        : `Follow up the hold, now ${countDays(countWorkingDays(order.stageSince, today))} long (${order.holdReason}).`;
     case 'DELIVERED':
       return '';
   }
+}
+
+function describeLastChase({ chasedOn }: RankableOrder, today: IsoDate): string {
+  return chasedOn ? ` Last asked ${countDays(countWorkingDays(chasedOn, today))} ago.` : '';
 }
 
 /** The best orders to work on today, and those with nothing useful to do. */
@@ -165,7 +174,7 @@ export function rankOrders<T extends RankableOrder>(orders: T[], today: IsoDate)
         urgencyPoints,
         actionPoints,
         reason: describeDeadline(deadline, today),
-        action: duplicate + describeAction(order, today),
+        action: duplicate + describeAction(order, today) + describeLastChase(order, today),
       },
     });
   }

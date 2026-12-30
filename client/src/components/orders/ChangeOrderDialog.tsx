@@ -15,11 +15,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, changeOrder, type OrderAction } from '@/lib/api';
 import { STAGE_LABELS } from '@/lib/labels';
-import type { OrderDetail } from '@/lib/types';
+import type { ActionableOrder } from '@/lib/types';
 
 const NAME_KEY = 'papertrail.actor';
 
-function describe(action: OrderAction, order: OrderDetail) {
+function describe(action: OrderAction, order: ActionableOrder) {
   const current = STAGE_LABELS[order.stage];
   switch (action) {
     case 'advance': {
@@ -44,6 +44,12 @@ function describe(action: OrderAction, order: OrderDetail) {
         confirm: 'Take off hold',
       };
     }
+    case 'chase':
+      return {
+        title: 'I chased this',
+        description: `${order.reference} will leave Today's 10 for now, and come back if it is still waiting. The customer is not told.`,
+        confirm: 'Save',
+      };
   }
 }
 
@@ -53,14 +59,15 @@ interface Props {
    * The order as it was when the dialog opened. It must not update while the dialog is open:
    * its version proves which stage the person was looking at when they confirmed.
    */
-  order: OrderDetail;
+  order: ActionableOrder;
   onClose: () => void;
 }
 
 export function ChangeOrderDialog({ action, order, onClose }: Props) {
   const queryClient = useQueryClient();
   const [actor, setActor] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
-  const [reason, setReason] = useState('');
+  // The reason for a hold, or the note about a chase.
+  const [details, setDetails] = useState('');
   // A ref changes at once. `isPending` changes on the next render, too late for a fast double click.
   const submitting = useRef(false);
   const text = describe(action, order);
@@ -72,7 +79,11 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
       queryClient.setQueryData(['order', order.reference], updated);
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['today'] });
-      toast.success(`${updated.reference} is now: ${STAGE_LABELS[updated.stage]}`);
+      toast.success(
+        action === 'chase'
+          ? `Chase saved for ${updated.reference}`
+          : `${updated.reference} is now: ${STAGE_LABELS[updated.stage]}`,
+      );
       onClose();
     },
     onError: (error) => {
@@ -97,11 +108,13 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
       action,
       actor,
       version: order.version,
-      ...(action === 'hold' && { reason }),
+      ...(action === 'hold' && { reason: details }),
+      ...(action === 'chase' && { note: details }),
     });
   }
 
-  const incomplete = !actor.trim() || (action === 'hold' && !reason.trim());
+  const needsDetails = action === 'hold' || action === 'chase';
+  const incomplete = !actor.trim() || (needsDetails && !details.trim());
 
   return (
     <Dialog open onOpenChange={(open) => !open && !change.isPending && onClose()}>
@@ -112,16 +125,20 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
             <DialogDescription>{text.description}</DialogDescription>
           </DialogHeader>
 
-          {action === 'hold' && (
+          {needsDetails && (
             <div className="grid gap-1.5">
-              <Label htmlFor="reason">Reason (required)</Label>
+              <Label htmlFor="details">{action === 'hold' ? 'Reason' : 'What happened?'} (required)</Label>
               <Textarea
-                id="reason"
+                id="details"
                 required
                 maxLength={500}
-                placeholder="For example: passport scan unreadable"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
+                placeholder={
+                  action === 'hold'
+                    ? 'For example: passport scan unreadable'
+                    : 'For example: called the office, they expect it on Thursday'
+                }
+                value={details}
+                onChange={(event) => setDetails(event.target.value)}
               />
             </div>
           )}

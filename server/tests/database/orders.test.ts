@@ -116,6 +116,44 @@ describe('changing an order', () => {
   });
 });
 
+describe('chasing an order', () => {
+  it('saves the note, keeps the stage and sends the customer nothing', async () => {
+    const note = 'Office says Thursday';
+    const { body } = await post('PT-1001', 'chase', { actor, version: 1, note }).expect(200);
+    expect(body).toMatchObject({
+      stage: 'SUBMITTED',
+      stageSince: '2026-12-30',
+      chasedOn: '2027-01-11',
+      version: 2,
+    });
+    expect(body.history[0]).toMatchObject({ type: 'CHASED', reason: note, changedBy: actor });
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it("takes the order off Today's 10", async () => {
+    await post('PT-1001', 'chase', { actor, version: 1, note: 'Called' }).expect(200);
+    const { body } = await api.get('/api/today').expect(200);
+    expect(body.picks.map((pick: { reference: string }) => pick.reference)).not.toContain('PT-1001');
+    expect(body.nothingToDo).toEqual(['PT-1001', 'PT-1006']);
+  });
+
+  it('keeps the hold and its reason when an order on hold is chased', async () => {
+    const { body } = await post('PT-1004', 'chase', { actor, version: 1, note: 'Emailed' }).expect(200);
+    expect(body).toMatchObject({
+      stage: 'ON_HOLD',
+      heldFrom: 'RECEIVED',
+      holdReason: 'Passport scan unreadable',
+      stageSince: '2027-01-06',
+    });
+  });
+
+  it('forgets the chase when the order moves', async () => {
+    await post('PT-1001', 'chase', { actor, version: 1, note: 'Called' }).expect(200);
+    const { body } = await post('PT-1001', 'advance', { actor, version: 2 }).expect(200);
+    expect(body).toMatchObject({ stage: 'ISSUED', chasedOn: null });
+  });
+});
+
 describe('invalid calls change nothing', () => {
   it.each([
     ['advancing a delivered order', 'PT-1005', 'advance', {}],
@@ -123,6 +161,8 @@ describe('invalid calls change nothing', () => {
     ['holding a delivered order', 'PT-1005', 'hold', { reason: 'Why not' }],
     ['holding an order twice', 'PT-1004', 'hold', { reason: 'Again' }],
     ['resuming an order that is not on hold', 'PT-1001', 'resume', {}],
+    ['chasing an order the team can move itself', 'PT-1002', 'chase', { note: 'Called' }],
+    ['chasing a delivered order', 'PT-1005', 'chase', { note: 'Called' }],
   ])('rule broken: %s', async (_case, reference, action, extra) => {
     await expectRejected([reference, action, { actor, version: 1, ...extra }], 422, 'RULE_BROKEN');
   });
@@ -130,6 +170,7 @@ describe('invalid calls change nothing', () => {
   it.each([
     ['hold without a reason', 'hold', { actor, version: 1 }],
     ['hold with a blank reason', 'hold', { actor, version: 1, reason: '   ' }],
+    ['chase without a note', 'chase', { actor, version: 1 }],
     ['no actor', 'advance', { version: 1 }],
     ['a blank actor', 'advance', { actor: ' ', version: 1 }],
     ['no version', 'advance', { actor }],

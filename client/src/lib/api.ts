@@ -50,7 +50,7 @@ export function fetchTodaysPicks(signal: AbortSignal) {
   return request<TodaysPicks>('/today', { signal });
 }
 
-export type OrderAction = 'advance' | 'hold' | 'resume';
+export type OrderAction = 'advance' | 'hold' | 'resume' | 'chase';
 
 export interface ChangeOrder {
   reference: string;
@@ -58,7 +58,10 @@ export interface ChangeOrder {
   actor: string;
   /** The version on screen. The server rejects the change if the order has moved on since. */
   version: number;
+  /** Needed to hold an order. */
   reason?: string;
+  /** Needed to chase an order. */
+  note?: string;
 }
 
 function post<T>(path: string, body: object) {

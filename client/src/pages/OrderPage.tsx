@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { BackButton } from '@/components/BackButton';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { StageLabel, UrgencyBadge } from '@/components/orders/badges';
 import { ChangeOrderDialog } from '@/components/orders/ChangeOrderDialog';
@@ -29,12 +30,7 @@ export function OrderPage() {
   return (
     <>
       <title>{`${reference} · PaperTrail`}</title>
-      <Link
-        to="/"
-        className="mb-4 inline-flex items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> All orders
-      </Link>
+      <BackButton fallback="/" />
       {isPending && <LoadingOrder />}
       {error && <ErrorMessage title="This order could not be loaded" error={error} onRetry={refetch} />}
       {data && <OrderContent order={data} />}
@@ -83,6 +79,12 @@ function OrderContent({ order }: { order: OrderDetail }) {
                   <dd className="break-words whitespace-pre-line">
                     {order.holdReason ?? <span className="font-medium text-red-800">Missing</span>}
                   </dd>
+                </>
+              )}
+              {order.chasedOn && (
+                <>
+                  <dt>Last chased</dt>
+                  <dd>{formatDate(order.chasedOn)}</dd>
                 </>
               )}
               <dt>Received</dt>
@@ -151,7 +153,7 @@ function Warnings({ order }: { order: OrderDetail }) {
 /** The server says which actions are allowed, so no stage rules are repeated here. */
 function Actions({ order }: { order: OrderDetail }) {
   const [open, setOpen] = useState<{ action: OrderAction; order: OrderDetail } | null>(null);
-  const { advanceTo, canHold, canResume } = order.actions;
+  const { advanceTo, canHold, canResume, canChase } = order.actions;
 
   return (
     <div className="flex flex-wrap gap-2 border-t pt-5">
@@ -164,6 +166,11 @@ function Actions({ order }: { order: OrderDetail }) {
         </Button>
       )}
       {canResume && <Button onClick={() => setOpen({ action: 'resume', order })}>Take off hold</Button>}
+      {canChase && (
+        <Button variant="outline" onClick={() => setOpen({ action: 'chase', order })}>
+          I chased this
+        </Button>
+      )}
       {!advanceTo && !canHold && !canResume && (
         <p className="text-sm text-muted-foreground">This order is delivered. Nothing more to do.</p>
       )}

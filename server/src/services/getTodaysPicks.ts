@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { db } from '../db';
 import { rankOrders } from '../rules/priority';
+import { getAllowedActions } from '../rules/stages';
 import { toOrderView } from './orderView';
 
 export async function getTodaysPicks() {
@@ -12,7 +13,11 @@ export async function getTodaysPicks() {
   return {
     today: config.today,
     openCount: open.length,
-    picks: picks.map(({ order, priority }) => ({ ...order, priority })),
+    picks: picks.map(({ order, priority }) => ({
+      ...order,
+      actions: getAllowedActions(order.stage),
+      priority,
+    })),
     nextCount,
     nothingToDo: nothingToDo.map((order) => order.reference).sort(),
   };

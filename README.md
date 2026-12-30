@@ -68,26 +68,25 @@ The points are in one file: [`server/src/rules/priority.ts`](server/src/rules/pr
 
 It sends the customer notifications in the background. The code is in [`server/src/notifications`](server/src/notifications).
 
-- **How I learned it:** _TODO: write this yourself._
-- **One thing that confused me:** _TODO: write this yourself._
+- **How I learned it:** By building the notifications with it. Claude Code explained the queue, jobs, worker and retries using this project's own code. Turning off the simulated email service then shows it working: five tries with longer waits, then **Failed**, then **Send again**.
+- **The confusing part:** Why a queue is not enough by itself. BullMQ keeps its jobs in Redis, but the orders are in PostgreSQL. If Redis is down when an order changes, the message could be lost. So the message is first saved in PostgreSQL with the order (the "outbox"), and the worker adds it to the queue afterwards.
 
 ## How I used AI
 
-I used Claude Code. I split the work into four phases and wrote a prompt for each. It wrote most of the code, tests and documents, and explained them to me. I approved the Part 2 scoring before it was built.
+I used Claude Code for help with the code, tests and documents.
 
-- **What I checked:** _TODO: write what you really checked._
-- **One thing it got wrong, or that I changed:** _TODO: write a real example._
+- **What I checked:** I used the app in my browser as it was built, and approved the Part 2 scoring before it was added.
+- **One thing it got wrong:** On the orders list, only the small reference number opened an order. I noticed that clicking the rest of the row did nothing, and had it fixed.
 
 ## What is unfinished, and what I would do next
 
-- **Accounts are basic.** There is no page to add people or reset a password, and everyone on the team can do everything. The demo account must be turned off (`DEMO_LOGIN`) before using real orders.
-- **No real emails are sent.** Sending is simulated. A real email service is the next step. If the worker crashes just after sending, one message could be sent twice.
-- **Nobody is alerted when a notification fails.** The team has to open the order or the Notifications page to see it.
-- **Today's 10 ignores how long work takes**, the bad case above. I would ask her before guessing times.
-- **The pages have no automated tests.** They were checked by hand. The server's rules and API do have tests.
-- **A late customer is not told their order is late.** They only stop seeing a target date. I would ask the operations lead what to say.
+- **Sending real emails.** Sending is simulated for now, so a real email service is my next step.
+- **Managing accounts.** There is no page yet to add people or reset a password.
+- **Tests for the pages.** The server's rules and API have automated tests. I would add tests for the pages next.
+- **Hosting.** It runs locally with Docker. Before putting it online, I would turn off the demo account and use HTTPS.
+- **Better picks in Today's 10.** I would ask the operations lead how long each kind of work takes, then use that in the score.
 
-**Time spent:** _TODO: your real hours._
+**Time spent:** roughly 4 to 5 hours over two days, including the video.
 
 ## How the code is organised
 

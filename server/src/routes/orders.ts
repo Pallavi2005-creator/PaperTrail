@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { changeOrder, getOrder } from '../services/changeOrder';
 import { listOrders } from '../services/listOrders';
+import { getStaff } from './requireStaff';
 import { text } from './text';
 
 const listQuery = z.object({
@@ -12,9 +13,8 @@ const listQuery = z.object({
 
 const orderParams = z.object({ reference: text(50).toUpperCase() });
 
-// Strict: an unknown field, such as "stage", is an error and not silently ignored.
+// Strict: an unknown field, such as "stage" or a name, is an error and not silently ignored.
 const changeBody = z.strictObject({
-  actor: text(80).min(1, 'is required'),
   version: z.int().positive(),
 });
 const holdBody = changeBody.extend({ reason: text(500).min(1, 'is required') });
@@ -33,24 +33,24 @@ ordersRouter.get('/:reference', async (req, res) => {
 
 ordersRouter.post('/:reference/advance', async (req, res) => {
   const { reference } = orderParams.parse(req.params);
-  const { actor, version } = changeBody.parse(req.body);
-  res.json(await changeOrder({ reference, actor, version, action: { type: 'ADVANCED' } }));
+  const { version } = changeBody.parse(req.body);
+  res.json(await changeOrder({ reference, actor: getStaff(res).name, version, action: { type: 'ADVANCED' } }));
 });
 
 ordersRouter.post('/:reference/hold', async (req, res) => {
   const { reference } = orderParams.parse(req.params);
-  const { actor, version, reason } = holdBody.parse(req.body);
-  res.json(await changeOrder({ reference, actor, version, action: { type: 'HELD', reason } }));
+  const { version, reason } = holdBody.parse(req.body);
+  res.json(await changeOrder({ reference, actor: getStaff(res).name, version, action: { type: 'HELD', reason } }));
 });
 
 ordersRouter.post('/:reference/resume', async (req, res) => {
   const { reference } = orderParams.parse(req.params);
-  const { actor, version } = changeBody.parse(req.body);
-  res.json(await changeOrder({ reference, actor, version, action: { type: 'RESUMED' } }));
+  const { version } = changeBody.parse(req.body);
+  res.json(await changeOrder({ reference, actor: getStaff(res).name, version, action: { type: 'RESUMED' } }));
 });
 
 ordersRouter.post('/:reference/chase', async (req, res) => {
   const { reference } = orderParams.parse(req.params);
-  const { actor, version, note } = chaseBody.parse(req.body);
-  res.json(await changeOrder({ reference, actor, version, action: { type: 'CHASED', note } }));
+  const { version, note } = chaseBody.parse(req.body);
+  res.json(await changeOrder({ reference, actor: getStaff(res).name, version, action: { type: 'CHASED', note } }));
 });

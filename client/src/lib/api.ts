@@ -1,4 +1,4 @@
-import type { OrderDetail, OrderList, TodaysPicks, TrackedOrder } from './types';
+import type { Notification, NotificationFeed, OrderDetail, OrderList, SignInOptions, StaffMember, TodaysPicks, TrackedOrder } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -50,12 +50,16 @@ export function fetchTodaysPicks(signal: AbortSignal) {
   return request<TodaysPicks>('/today', { signal });
 }
 
+export function fetchNotifications(reference: string | undefined, signal: AbortSignal) {
+  const query = reference ? `?${new URLSearchParams({ reference })}` : '';
+  return request<NotificationFeed>(`/notifications${query}`, { signal });
+}
+
 export type OrderAction = 'advance' | 'hold' | 'resume' | 'chase';
 
 export interface ChangeOrder {
   reference: string;
   action: OrderAction;
-  actor: string;
   /** The version on screen. The server rejects the change if the order has moved on since. */
   version: number;
   /** Needed to hold an order. */
@@ -72,8 +76,36 @@ function post<T>(path: string, body: object) {
   });
 }
 
+export function fetchMe(signal: AbortSignal) {
+  return request<StaffMember>('/auth/me', { signal });
+}
+
+export function fetchSignInOptions(signal: AbortSignal) {
+  return request<SignInOptions>('/auth/options', { signal });
+}
+
+export function signInWithPassword(details: { email: string; password: string }) {
+  return post<{ signedIn: boolean }>('/auth/sign-in', details);
+}
+
+export function signInWithGoogle(credential: string) {
+  return post<{ signedIn: boolean }>('/auth/google', { credential });
+}
+
+export function signOut() {
+  return post<{ signedIn: boolean }>('/auth/sign-out', {});
+}
+
 export function changeOrder({ reference, action, ...body }: ChangeOrder) {
   return post<OrderDetail>(`/orders/${encodeURIComponent(reference)}/${action}`, body);
+}
+
+export function sendAgain(id: number) {
+  return post<Notification>(`/notifications/${id}/send-again`, {});
+}
+
+export function simulateOutage(down: boolean) {
+  return post<{ emailDown: boolean }>('/notifications/simulated-outage', { down });
 }
 
 export function trackOrder(details: { reference: string; email: string }) {

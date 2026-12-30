@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { describeStage } from '../rules/customerWording';
+import { buildMessage } from '../rules/notifications';
 import type { SendNotification } from './send';
 
 /**
@@ -21,15 +21,7 @@ export async function deliver(outboxId: number, send: SendNotification): Promise
       where: { id: outboxId },
       include: { history: { include: { order: true } } },
     });
-    const { headline, message } = describeStage(history.toStage);
-    const restarted = history.type === 'RESUMED' ? 'Your order is moving again. ' : '';
-
-    await send({
-      idempotencyKey: `outbox-${outboxId}`,
-      to: history.order.email,
-      subject: `${history.order.reference}: ${headline}`,
-      body: `${restarted}${message}`,
-    });
+    await send({ idempotencyKey: `outbox-${outboxId}`, ...buildMessage(history) });
     return 'sent';
   });
 }

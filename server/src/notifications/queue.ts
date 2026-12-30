@@ -1,5 +1,6 @@
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { MAX_ATTEMPTS } from '../rules/notifications';
 
 export const QUEUE_NAME = 'notifications';
 
@@ -13,7 +14,7 @@ export function createNotificationQueue(connection: Redis, retryDelayMs = 1000) 
     connection,
     defaultJobOptions: {
       // Try 5 times, waiting 1, 2, 4 and then 8 seconds in between.
-      attempts: 5,
+      attempts: MAX_ATTEMPTS,
       backoff: { type: 'exponential', delay: retryDelayMs },
       // The outbox row already records the result, so Redis does not need to keep the job.
       removeOnComplete: true,

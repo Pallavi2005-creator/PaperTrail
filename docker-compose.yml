@@ -10,6 +10,11 @@ x-server: &server
   environment: &server-environment
     DATABASE_URL: postgresql://papertrail:papertrail@postgres:5432/papertrail
     REDIS_URL: redis://redis:6379
+    # Shows a demo account on the sign-in page. Turn off before using real orders.
+    DEMO_LOGIN: "true"
+    # Empty unless you set them. See docs/GOOGLE_SIGN_IN.md.
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_STAFF_EMAILS: ${GOOGLE_STAFF_EMAILS:-}
 
 services:
   postgres:

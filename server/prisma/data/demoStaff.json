@@ -1,0 +1,4 @@
+[
+  { "name": "Demo Lead", "email": "lead@papertrail.example", "password": "papertrail-demo" },
+  { "name": "Demo Teammate", "email": "teammate@papertrail.example", "password": "papertrail-demo" }
+]

@@ -5,8 +5,10 @@ import { app } from '../../src/app';
 import { db } from '../../src/db';
 import { connectForQueue, connectForRequests } from '../../src/redis';
 import { rateLimit } from '../../src/routes/rateLimit';
-import { TRACK_LIMIT, trackRedis } from '../../src/routes/track';
+import { requestRedis } from '../../src/routes/requestRedis';
+import { TRACK_LIMIT } from '../../src/routes/track';
 import { loadSampleOrders } from '../../src/services/loadSampleOrders';
+import { signedInAgent } from './signedInAgent';
 
 const redis = connectForQueue();
 
@@ -16,7 +18,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   redis.disconnect();
-  trackRedis.disconnect();
+  requestRedis.disconnect();
   await db.$disconnect();
 });
 
@@ -41,9 +43,10 @@ describe('POST /api/track', () => {
   });
 
   it('never shows the hold reason or who changed the order', async () => {
-    await request(app)
+    const staff = await signedInAgent('Secret Staff');
+    await staff
       .post('/api/orders/PT-1006/hold')
-      .send({ actor: 'Secret Staff', version: 1, reason: 'Secret reason' })
+      .send({ version: 1, reason: 'Secret reason' })
       .expect(200);
 
     const response = await track('PT-1006', 'tom.becker@example.com').expect(200);

@@ -15,14 +15,18 @@ docker compose run --rm tests
 
 The first command starts everything, creates the tables and loads the sample orders. The second runs all the tests, in a separate database.
 
+To sign in, press **Use the demo account** on the sign-in page. Customers do not need an account.
+
 | Page | Address |
 | --- | --- |
 | Orders | http://localhost:5173 |
 | Today's 10 (Part 2) | http://localhost:5173/today |
+| Customer notifications | http://localhost:5173/notifications |
 | Customer status page | http://localhost:5173/track (try `PT-1006` and `tom.becker@example.com`) |
 
-- See the simulated customer notifications: `docker compose logs -f worker`
+- No real emails are sent. To see failed messages and retries, turn off the simulated email service on the Notifications page.
 - Go back to the sample orders: `docker compose exec api npx tsx prisma/seed.ts`
+- Google sign-in is optional and off at first: [docs/GOOGLE_SIGN_IN.md](docs/GOOGLE_SIGN_IN.md)
 - Stop: `docker compose down`. Your changes are kept. Add `-v` to delete them.
 
 Today is fixed at 11 January 2027, in one place: [`server/src/config.ts`](server/src/config.ts).
@@ -41,6 +45,7 @@ The ones that matter most. All of them, with reasons, are in [DECISIONS.md](DECI
 - **PT-1003's email had capitals and a space.** Emails are cleaned when loaded and when a customer types one.
 - **The needed-by date never changes the due date.** The team sees a warning when it is earlier, and it counts in Today's 10.
 - **Customers never see** the hold reason, staff names, history, or the late, at-risk and duplicate flags. A wrong reference and a wrong email give the same error.
+- **The team signs in, although the brief says a typed name is enough.** The history then shows who really made each change, because nobody can type another name.
 - **Two people cannot overwrite each other.** A change made from an out-of-date page, or by a double click, is refused.
 
 ## Part 2: which 10 orders?
@@ -75,9 +80,9 @@ I used Claude Code. I split the work into four phases and wrote a prompt for eac
 
 ## What is unfinished, and what I would do next
 
-- **No login.** Anyone who can open the operations pages can change orders and type any name. This must come before putting it online.
-- **Notifications are only written to a log.** A real email service is the next step. If the worker crashes just after sending, one message could be sent twice.
-- **A notification that fails 5 times** is marked `FAILED` in the database, but no page shows it.
+- **Accounts are basic.** There is no page to add people or reset a password, and everyone on the team can do everything. The demo account must be turned off (`DEMO_LOGIN`) before using real orders.
+- **No real emails are sent.** Sending is simulated. A real email service is the next step. If the worker crashes just after sending, one message could be sent twice.
+- **Nobody is alerted when a notification fails.** The team has to open the order or the Notifications page to see it.
 - **Today's 10 ignores how long work takes**, the bad case above. I would ask her before guessing times.
 - **The pages have no automated tests.** They were checked by hand. The server's rules and API do have tests.
 - **A late customer is not told their order is late.** They only stop seeing a target date. I would ask the operations lead what to say.
@@ -89,6 +94,7 @@ I used Claude Code. I split the work into four phases and wrote a prompt for eac
 | Folder | What it holds |
 | --- | --- |
 | `server/src/rules` | Business rules as plain functions, with no database or web code |
+| `server/src/auth` | Passwords, sessions, Google sign-in and the demo accounts |
 | `server/src/services` | Work that uses the database |
 | `server/src/routes` | API addresses and input checks |
 | `server/src/notifications` | The outbox, the BullMQ queue and the worker |
@@ -100,9 +106,16 @@ I used Claude Code. I split the work into four phases and wrote a prompt for eac
 | --- | --- |
 | `GET /api/orders?stage=&urgency=&search=` | Lists orders. `urgency` is `LATE` or `AT_RISK` |
 | `GET /api/orders/:reference` | One order, its allowed actions and its history |
-| `POST /api/orders/:reference/advance` | Moves it to the next stage. Body: `actor`, `version` |
-| `POST /api/orders/:reference/hold` | Puts it on hold. Body: `actor`, `version`, `reason` |
-| `POST /api/orders/:reference/resume` | Takes it off hold. Body: `actor`, `version` |
-| `POST /api/orders/:reference/chase` | Records that the team asked for an update. Body: `actor`, `version`, `note` |
+| `POST /api/orders/:reference/advance` | Moves it to the next stage. Body: `version` |
+| `POST /api/orders/:reference/hold` | Puts it on hold. Body: `version`, `reason` |
+| `POST /api/orders/:reference/resume` | Takes it off hold. Body: `version` |
+| `POST /api/orders/:reference/chase` | Records that the team asked for an update. Body: `version`, `note` |
 | `GET /api/today` | Today's 10, with scores and reasons |
+| `GET /api/notifications?reference=` | The newest 50 customer messages and their status |
+| `POST /api/notifications/:id/send-again` | Sends a failed message again |
+| `POST /api/notifications/simulated-outage` | Makes sending fail on purpose, for a demo. Body: `down` |
 | `POST /api/track` | What a customer sees. Body: `reference`, `email` |
+| `POST /api/auth/sign-in`, `/google`, `/sign-out` | Starts or ends a session, which is kept in a cookie |
+| `GET /api/auth/me`, `/options` | Who is signed in, and what the sign-in page offers |
+
+Only `/api/track`, `/api/auth` and `/api/health` work without signing in.

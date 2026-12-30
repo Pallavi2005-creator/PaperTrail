@@ -43,6 +43,39 @@ export interface OrderDetail extends ActionableOrder {
   history: HistoryEntry[];
 }
 
+export interface StaffMember {
+  name: string;
+  email: string;
+}
+
+export interface SignInOptions {
+  /** Null when Google sign-in is not set up. */
+  googleClientId: string | null;
+  demoAccount: { email: string; password: string } | null;
+}
+
+/** A message to a customer about a stage change. Times are full dates and times, in UTC. */
+export interface Notification {
+  id: number;
+  reference: string;
+  to: string;
+  subject: string;
+  body: string;
+  status: 'PENDING' | 'SENT' | 'FAILED';
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  canSendAgain: boolean;
+}
+
+export interface NotificationFeed {
+  /** Whether sending is made to fail on purpose. Null when the server cannot tell. */
+  emailDown: boolean | null;
+  notifications: Notification[];
+}
+
 export interface Pick extends ActionableOrder {
   priority: { score: number; urgencyPoints: number; actionPoints: number; reason: string; action: string };
 }

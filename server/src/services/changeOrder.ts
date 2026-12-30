@@ -16,6 +16,7 @@ export interface ChangeRequest {
   action: OrderAction;
   /** The version of the order the person was looking at. */
   version: number;
+  /** The name of the signed-in person. */
   actor: string;
 }
 

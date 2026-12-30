@@ -1,18 +1,18 @@
-import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app } from '../../src/app';
 import { db } from '../../src/db';
 import { deliver } from '../../src/notifications/deliver';
 import { createNotificationQueue } from '../../src/notifications/queue';
 import { enqueuePending, startRelay } from '../../src/notifications/relay';
-import type { Notification } from '../../src/notifications/send';
+import { createSimulatedSend, type Notification } from '../../src/notifications/send';
 import { createNotificationWorker } from '../../src/notifications/worker';
 import { connectForQueue } from '../../src/redis';
-import { trackRedis } from '../../src/routes/track';
+import { requestRedis } from '../../src/routes/requestRedis';
 import { loadSampleOrders } from '../../src/services/loadSampleOrders';
 import { createRedisSwitch } from './redisSwitch';
+import { signedInAgent } from './signedInAgent';
 
 const RETRY_DELAY_MS = 50;
+const api = await signedInAgent('Ravi');
 const redis = connectForQueue();
 const queue = createNotificationQueue(redis, RETRY_DELAY_MS);
 
@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   redis.disconnect();
-  trackRedis.disconnect();
+  requestRedis.disconnect();
   await db.$disconnect();
 });
 
@@ -44,9 +44,9 @@ function startWorker(sender = send, connection = redis) {
 }
 
 async function change(reference: string, action: string, version: number, extra = {}) {
-  await request(app)
+  await api
     .post(`/api/orders/${reference}/${action}`)
-    .send({ actor: 'Ravi', version, ...extra })
+    .send({ version, ...extra })
     .expect(200);
 }
 
@@ -70,7 +70,7 @@ describe('saving notifications', () => {
   });
 
   it('saves nothing when a change is rejected', async () => {
-    await request(app).post('/api/orders/PT-1005/advance').send({ actor: 'Ravi', version: 1 }).expect(422);
+    await api.post('/api/orders/PT-1005/advance').send({ version: 1 }).expect(422);
     expect(await db.outbox.count()).toBe(0);
   });
 });
@@ -117,6 +117,90 @@ describe('sending notifications', () => {
     await settle();
     expect(attempts).toBe(5);
     expect(await db.outbox.findFirst()).toMatchObject({ attempts: 5, lastError: 'Address rejected' });
+  });
+});
+
+describe('the notifications API', () => {
+  const list = async (query = '') => (await api.get(`/api/notifications${query}`).expect(200)).body;
+
+  /** Changes an order while sending fails, until its message has been given up. */
+  async function failOne(reference: string, version: number) {
+    const worker = createNotificationWorker(redis, async () => {
+      throw new Error('Address rejected');
+    });
+    await change(reference, 'advance', version);
+    await enqueuePending(queue);
+    await vi.waitFor(async () => expect((await list()).notifications[0].status).toBe('FAILED'), {
+      timeout: 10_000,
+      interval: 50,
+    });
+    await worker.close();
+  }
+
+  it('lists messages newest first, for all orders or for one', async () => {
+    await change('PT-1001', 'advance', 1);
+    await change('PT-1002', 'advance', 1);
+    const { notifications } = await list();
+    expect(notifications.map((item: { reference: string }) => item.reference)).toEqual(['PT-1002', 'PT-1001']);
+    expect(notifications[1]).toMatchObject({
+      to: 'asha.menon@example.com',
+      subject: 'PT-1001: Your document is ready',
+      status: 'PENDING',
+      attempts: 0,
+      sentAt: null,
+      canSendAgain: false,
+    });
+    expect((await list('?reference=pt-1001')).notifications).toHaveLength(1);
+  });
+
+  it('sends a failed message again, once', async () => {
+    await failOne('PT-1001', 1);
+    const [failed] = (await list()).notifications;
+    expect(failed).toMatchObject({ attempts: 5, lastError: 'Address rejected', canSendAgain: true });
+
+    const url = `/api/notifications/${failed.id}/send-again`;
+    const answers = await Promise.all([api.post(url), api.post(url)]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+
+    startWorker();
+    await enqueuePending(queue);
+    await waitForStatus('SENT');
+    await settle();
+    expect(sent.map((item) => item.subject)).toEqual(['PT-1001: Your document is ready']);
+    await api.post(url).expect(409);
+  });
+
+  it('does not send old news again, but a chase does not count as news', async () => {
+    await failOne('PT-1002', 1);
+    await change('PT-1002', 'chase', 2, { note: 'Called' });
+    const [failed] = (await list()).notifications;
+    expect(failed.canSendAgain).toBe(true);
+
+    await change('PT-1002', 'advance', 3);
+    expect((await list()).notifications[1]).toMatchObject({ id: failed.id, canSendAgain: false });
+    await api.post(`/api/notifications/${failed.id}/send-again`).expect(409);
+  });
+
+  it('answers 404 for a message that does not exist and 400 for a bad id', async () => {
+    await api.post('/api/notifications/999999/send-again').expect(404);
+    await api.post('/api/notifications/abc/send-again').expect(400);
+  });
+
+  it('fails on purpose while the simulated email service is off', async () => {
+    const simulatedSend = createSimulatedSend(requestRedis);
+    const message = { idempotencyKey: 'x', to: 'a@example.com', subject: 'Test', body: 'Test' };
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    cleanups.push(() => log.mockRestore());
+
+    await api.post('/api/notifications/simulated-outage').send({ down: true }).expect(200);
+    expect((await list()).emailDown).toBe(true);
+    await expect(simulatedSend(message)).rejects.toThrow('did not answer');
+    expect(await redis.ttl('simulated-email:down')).toBeGreaterThan(0);
+
+    await api.post('/api/notifications/simulated-outage').send({ down: false }).expect(200);
+    expect((await list()).emailDown).toBe(false);
+    await simulatedSend(message);
+    expect(log).toHaveBeenCalledOnce();
   });
 });
 

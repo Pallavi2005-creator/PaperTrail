@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { NotificationList } from '@/components/NotificationList';
 import { StageLabel, UrgencyBadge } from '@/components/orders/badges';
 import { ChangeOrderDialog } from '@/components/orders/ChangeOrderDialog';
 import { HistoryTimeline } from '@/components/orders/HistoryTimeline';
@@ -14,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, fetchOrder, type OrderAction } from '@/lib/api';
 import { formatDate, SERVICE_LABELS, STAGE_LABELS } from '@/lib/labels';
+import { useNotifications } from '@/lib/useNotifications';
 import type { OrderDetail } from '@/lib/types';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -112,8 +114,33 @@ function OrderContent({ order }: { order: OrderDetail }) {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Customer notifications</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderNotifications reference={order.reference} />
+        </CardContent>
+      </Card>
     </div>
   );
+}
+
+function OrderNotifications({ reference }: { reference: string }) {
+  const { data, error, isPending, refetch } = useNotifications(reference);
+  if (isPending) return <Skeleton className="h-16" aria-label="Loading notifications" />;
+  if (!data) return <ErrorMessage title="Notifications could not be loaded" error={error} onRetry={refetch} />;
+  if (data.notifications.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No messages yet. The customer gets one each time this order changes stage.
+      </p>
+    );
+  }
+  return <NotificationList notifications={data.notifications} />;
 }
 
 function Warnings({ order }: { order: OrderDetail }) {

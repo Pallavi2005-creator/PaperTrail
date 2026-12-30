@@ -32,7 +32,7 @@ What I chose where the brief or the data was unclear, and why.
 16. **The database also checks the important rules**, for example that an order on hold always records the stage it left. Prisma's schema cannot express these, so they are SQL at the end of the first migration.
 17. **History stores two dates:** `changedOn` is the app's "today", and `createdAt` is the real clock time.
 18. **Prisma is version 7, not 8.** When this was set up, the latest PostgreSQL adapter was still version 7.
-19. **Redis is used for two things only:** the notification queue and the customer lookup limit. Orders never depend on it.
+19. **Redis is used for three things only:** the notification queue, the limits on lookups and sign-ins, and the switch in item 52. Orders never depend on it.
 
 ## Changing orders (Phase 2)
 
@@ -40,7 +40,7 @@ What I chose where the brief or the data was unclear, and why.
 21. **The order and its history are saved in one transaction**, so there is never a change without a record of who made it.
 22. **Wrong moves get different answers:** 400 for a bad request, 404 for an unknown order, 409 for an out-of-date page and 422 for a broken stage rule. Each has a short `code` and a message people can read.
 23. **The server tells the page which actions are allowed**, so the page does not repeat the stage rules.
-24. **The name is typed, not checked.** The brief says no login is needed, so anyone can type any name. The browser remembers it.
+24. **The name in the history comes from the signed-in account**, not from the request. It was a typed name at first, which the brief allows (see item 54).
 25. **There is no undo.** The brief only allows forward moves, so each move asks for confirmation first.
 26. **Late and at risk are worked out each time, not stored**, so they can never be out of date. The list is therefore filtered in the server's code and not in SQL, which is fine for hundreds of orders.
 27. **The list shows the earliest due date first**, with delivered orders last. This is only a sensible default, not the answer to Part 2.
@@ -58,10 +58,10 @@ What I chose where the brief or the data was unclear, and why.
 33. **Every stage change sends a notification, including on and off hold.** Sending is simulated by writing to the worker's log.
 34. **The notification is saved in the `outbox` table in the same transaction as the change.** The API never talks to the queue. A separate worker process looks for pending rows every 2 seconds, so a message can be about 2 seconds late.
 35. **PostgreSQL holds the truth, not Redis.** If Redis loses its data, the rows are still pending and are queued again.
-36. **A failed message is tried 5 times** over about 15 seconds, then marked `FAILED` with its error. To send it again, set its `status` back to `PENDING`.
+36. **A failed message is tried 5 times** over about 15 seconds, then marked `FAILED` with its error. The team can then send it again (item 50).
 37. **Duplicates are blocked in three places:** one outbox row per change, one job per row, and a row lock while sending. One gap is left: if the worker crashes after sending but before saving, the message is sent again. A real email service would use the `idempotencyKey` to ignore the repeat.
 38. **Messages are sent one at a time, in order.** If one fails and waits to be tried again, a later one can overtake it.
-39. **Before going online:** the operations pages need a login, and Express's `trust proxy` must match the hosting, or all customers would share one lookup limit.
+39. **Before going online:** turn off `DEMO_LOGIN`, use HTTPS, and check that Express's `trust proxy` must match the hosting, or all customers would share one lookup limit.
 
 ## Today's 10 and Docker (Phase 4)
 
@@ -75,3 +75,18 @@ What I chose where the brief or the data was unclear, and why.
 47. **"I chased this" hides an order from Today's 10 for 2 working days**, even when it is late, because there is nothing new to do until the other side answers. It still shows as late on the Orders page. Two days is my guess and is one number in `priority.ts`.
 48. **Only submitted orders and orders on hold can be chased**, because only those wait on someone else. A chase needs a name and a note, and is saved in the history. It does not change the stage, and the customer is not told.
 49. **Moving an order to a new stage forgets the last chase**, because it was about the old stage. The history keeps it.
+
+## Notifications in the app
+
+50. **Only an order's newest message can be sent again, and only if it failed.** An older one would tell the customer something that is no longer true. "Send again" makes the saved row pending, so it takes the same path as a new message.
+51. **The page builds each message from the change, and does not store its text.** If the wording in `customerWording.ts` changes, old messages are shown with the new words.
+52. **The simulated email service can be turned off on the Notifications page**, because simulated sending would never fail by itself. It turns on again after 10 minutes. This is for demonstrations and should be removed when a real email service is added.
+53. **The pages ask for news every second while a message is waiting**, and every 5 seconds otherwise. That is simple and enough for a small team.
+
+## Signing in
+
+54. **The team signs in, although the brief does not ask for it**, so the history can be trusted. Customers have no account: they still use their reference and email.
+55. **Sessions are in PostgreSQL, not Redis**, so the team can work when Redis is down. A session lasts 12 hours. The browser holds a random token in a cookie that scripts cannot read, and the database holds only its hash.
+56. **Passwords are stored as scrypt hashes**, using Node's own `crypto`. A wrong email and a wrong password give the same answer. Each address gets 10 tries a minute, but not while Redis is down.
+57. **A demo account is shown on the sign-in page** when `DEMO_LOGIN` is on, so anyone reviewing the app can get in. Turning it off removes the demo accounts at the next start of `setup` or the seed.
+58. **Google proves who someone is, but a list decides who may come in.** Without `GOOGLE_STAFF_EMAILS`, anyone with a Google account could see the orders. Removing an email stops new sign-ins, and an open session ends within 12 hours.

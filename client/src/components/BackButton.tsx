@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
  */
 export function BackButton({ fallback }: { fallback?: string }) {
   const navigate = useNavigate();
-  // React Router calls the first page of a visit 'default'.
-  const cameFromAnotherPage = useLocation().key !== 'default';
+  // React Router numbers the pages of a visit from 0.
+  const cameFromAnotherPage = window.history.state?.idx > 0;
 
   if (!cameFromAnotherPage && !fallback) return null;
   return (

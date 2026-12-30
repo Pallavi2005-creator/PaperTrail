@@ -1,15 +1,14 @@
-import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { app } from '../../src/app';
 import { db } from '../../src/db';
 import { changeOrder } from '../../src/services/changeOrder';
 import { loadSampleOrders } from '../../src/services/loadSampleOrders';
+import { signedInAgent } from './signedInAgent';
 
 beforeEach(loadSampleOrders);
 afterAll(() => db.$disconnect());
 
-const api = request(app);
 const actor = 'Ravi';
+const api = await signedInAgent(actor);
 
 async function listReferences(query: string): Promise<string[]> {
   const response = await api.get(`/api/orders${query}`).expect(200);
@@ -84,7 +83,7 @@ describe('GET /api/today', () => {
     expect(before.body.picks).toHaveLength(10);
     expect(before.body.picks[0]).toMatchObject({ reference: 'PT-1010', priority: { score: 75 } });
 
-    await post('PT-1010', 'advance', { actor, version: 1 }).expect(200); // Delivered.
+    await post('PT-1010', 'advance', { version: 1 }).expect(200); // Delivered.
     const after = await api.get('/api/today').expect(200);
     expect(after.body.picks[0].reference).toBe('PT-1012');
     expect(after.body.openCount).toBe(10);
@@ -93,7 +92,7 @@ describe('GET /api/today', () => {
 
 describe('changing an order', () => {
   it('advances one stage and records who did it', async () => {
-    const response = await post('PT-1001', 'advance', { actor: ' Ravi ', version: 1 }).expect(200);
+    const response = await post('PT-1001', 'advance', { version: 1 }).expect(200);
     expect(response.body).toMatchObject({ stage: 'ISSUED', stageSince: '2027-01-11', version: 2 });
     expect(response.body.history).toHaveLength(1);
     expect(response.body.history[0]).toMatchObject({
@@ -106,10 +105,10 @@ describe('changing an order', () => {
   });
 
   it('holds an order, then returns it to the stage it left', async () => {
-    const held = await post('PT-1001', 'hold', { actor, version: 1, reason: 'Form missing' }).expect(200);
+    const held = await post('PT-1001', 'hold', { version: 1, reason: 'Form missing' }).expect(200);
     expect(held.body).toMatchObject({ stage: 'ON_HOLD', heldFrom: 'SUBMITTED', holdReason: 'Form missing' });
 
-    const resumed = await post('PT-1001', 'resume', { actor, version: 2 }).expect(200);
+    const resumed = await post('PT-1001', 'resume', { version: 2 }).expect(200);
     expect(resumed.body).toMatchObject({ stage: 'SUBMITTED', heldFrom: null, holdReason: null });
     // The reason is still in the history, newest first.
     expect(resumed.body.history.map((entry: { reason: string | null }) => entry.reason)).toEqual([null, 'Form missing']);
@@ -119,7 +118,7 @@ describe('changing an order', () => {
 describe('chasing an order', () => {
   it('saves the note, keeps the stage and sends the customer nothing', async () => {
     const note = 'Office says Thursday';
-    const { body } = await post('PT-1001', 'chase', { actor, version: 1, note }).expect(200);
+    const { body } = await post('PT-1001', 'chase', { version: 1, note }).expect(200);
     expect(body).toMatchObject({
       stage: 'SUBMITTED',
       stageSince: '2026-12-30',
@@ -131,14 +130,14 @@ describe('chasing an order', () => {
   });
 
   it("takes the order off Today's 10", async () => {
-    await post('PT-1001', 'chase', { actor, version: 1, note: 'Called' }).expect(200);
+    await post('PT-1001', 'chase', { version: 1, note: 'Called' }).expect(200);
     const { body } = await api.get('/api/today').expect(200);
     expect(body.picks.map((pick: { reference: string }) => pick.reference)).not.toContain('PT-1001');
     expect(body.nothingToDo).toEqual(['PT-1001', 'PT-1006']);
   });
 
   it('keeps the hold and its reason when an order on hold is chased', async () => {
-    const { body } = await post('PT-1004', 'chase', { actor, version: 1, note: 'Emailed' }).expect(200);
+    const { body } = await post('PT-1004', 'chase', { version: 1, note: 'Emailed' }).expect(200);
     expect(body).toMatchObject({
       stage: 'ON_HOLD',
       heldFrom: 'RECEIVED',
@@ -148,8 +147,8 @@ describe('chasing an order', () => {
   });
 
   it('forgets the chase when the order moves', async () => {
-    await post('PT-1001', 'chase', { actor, version: 1, note: 'Called' }).expect(200);
-    const { body } = await post('PT-1001', 'advance', { actor, version: 2 }).expect(200);
+    await post('PT-1001', 'chase', { version: 1, note: 'Called' }).expect(200);
+    const { body } = await post('PT-1001', 'advance', { version: 2 }).expect(200);
     expect(body).toMatchObject({ stage: 'ISSUED', chasedOn: null });
   });
 });
@@ -164,19 +163,18 @@ describe('invalid calls change nothing', () => {
     ['chasing an order the team can move itself', 'PT-1002', 'chase', { note: 'Called' }],
     ['chasing a delivered order', 'PT-1005', 'chase', { note: 'Called' }],
   ])('rule broken: %s', async (_case, reference, action, extra) => {
-    await expectRejected([reference, action, { actor, version: 1, ...extra }], 422, 'RULE_BROKEN');
+    await expectRejected([reference, action, { version: 1, ...extra }], 422, 'RULE_BROKEN');
   });
 
   it.each([
-    ['hold without a reason', 'hold', { actor, version: 1 }],
-    ['hold with a blank reason', 'hold', { actor, version: 1, reason: '   ' }],
-    ['chase without a note', 'chase', { actor, version: 1 }],
-    ['no actor', 'advance', { version: 1 }],
-    ['a blank actor', 'advance', { actor: ' ', version: 1 }],
-    ['no version', 'advance', { actor }],
-    ['a version sent as text', 'advance', { actor, version: '1' }],
-    ['trying to choose the stage', 'advance', { actor, version: 1, stage: 'DELIVERED' }],
-    ['a null character in the reason', 'hold', { actor, version: 1, reason: 'a\0b' }],
+    ['hold without a reason', 'hold', { version: 1 }],
+    ['hold with a blank reason', 'hold', { version: 1, reason: '   ' }],
+    ['chase without a note', 'chase', { version: 1 }],
+    ['using another name', 'advance', { actor: 'Someone else', version: 1 }],
+    ['no version', 'advance', {}],
+    ['a version sent as text', 'advance', { version: '1' }],
+    ['trying to choose the stage', 'advance', { version: 1, stage: 'DELIVERED' }],
+    ['a null character in the reason', 'hold', { version: 1, reason: 'a\0b' }],
   ])('bad request: %s', async (_case, action, body) => {
     await expectRejected(['PT-1001', action, body], 400, 'INVALID_REQUEST');
   });
@@ -190,18 +188,18 @@ describe('invalid calls change nothing', () => {
 
   it('answers 404 for an unknown order', async () => {
     await api.get('/api/orders/PT-9999').expect(404);
-    await post('PT-9999', 'advance', { actor, version: 1 }).expect(404);
+    await post('PT-9999', 'advance', { version: 1 }).expect(404);
   });
 });
 
 describe('stale and repeated changes', () => {
   it('rejects a change made from an out-of-date page', async () => {
-    await post('PT-1002', 'advance', { actor, version: 1 }).expect(200);
-    await expectRejected(['PT-1002', 'advance', { actor, version: 1 }], 409, 'STALE_ORDER');
+    await post('PT-1002', 'advance', { version: 1 }).expect(200);
+    await expectRejected(['PT-1002', 'advance', { version: 1 }], 409, 'STALE_ORDER');
   });
 
   it('accepts only one of several clicks sent at the same moment', async () => {
-    const clicks = Array.from({ length: 5 }, () => post('PT-1002', 'advance', { actor, version: 1 }));
+    const clicks = Array.from({ length: 5 }, () => post('PT-1002', 'advance', { version: 1 }));
     const statuses = (await Promise.all(clicks)).map((response) => response.status);
     expect(statuses.sort()).toEqual([200, 409, 409, 409, 409]);
 

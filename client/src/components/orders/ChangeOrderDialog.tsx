@@ -10,14 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, changeOrder, type OrderAction } from '@/lib/api';
 import { STAGE_LABELS } from '@/lib/labels';
 import type { ActionableOrder } from '@/lib/types';
-
-const NAME_KEY = 'papertrail.actor';
 
 function describe(action: OrderAction, order: ActionableOrder) {
   const current = STAGE_LABELS[order.stage];
@@ -65,7 +62,6 @@ interface Props {
 
 export function ChangeOrderDialog({ action, order, onClose }: Props) {
   const queryClient = useQueryClient();
-  const [actor, setActor] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   // The reason for a hold, or the note about a chase.
   const [details, setDetails] = useState('');
   // A ref changes at once. `isPending` changes on the next render, too late for a fast double click.
@@ -75,10 +71,10 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
   const change = useMutation({
     mutationFn: changeOrder,
     onSuccess: (updated) => {
-      localStorage.setItem(NAME_KEY, actor.trim());
       queryClient.setQueryData(['order', order.reference], updated);
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['today'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success(
         action === 'chase'
           ? `Chase saved for ${updated.reference}`
@@ -106,7 +102,6 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
     change.mutate({
       reference: order.reference,
       action,
-      actor,
       version: order.version,
       ...(action === 'hold' && { reason: details }),
       ...(action === 'chase' && { note: details }),
@@ -114,7 +109,7 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
   }
 
   const needsDetails = action === 'hold' || action === 'chase';
-  const incomplete = !actor.trim() || (needsDetails && !details.trim());
+  const incomplete = needsDetails && !details.trim();
 
   return (
     <Dialog open onOpenChange={(open) => !open && !change.isPending && onClose()}>
@@ -142,17 +137,7 @@ export function ChangeOrderDialog({ action, order, onClose }: Props) {
               />
             </div>
           )}
-          <div className="grid gap-1.5">
-            <Label htmlFor="actor">Your name (saved in the history)</Label>
-            <Input
-              id="actor"
-              required
-              maxLength={80}
-              autoComplete="name"
-              value={actor}
-              onChange={(event) => setActor(event.target.value)}
-            />
-          </div>
+          <p className="text-sm text-muted-foreground">Saved in the history under your name.</p>
 
           {change.error && (
             <p role="alert" className="text-sm font-medium text-red-800">

@@ -106,3 +106,28 @@ model Outbox {
   @@index([status, id])
   @@map("outbox")
 }
+
+/// People who can use the operations pages. Customers have no account.
+model Staff {
+  id           Int     @id @default(autoincrement())
+  name         String
+  email        String  @unique
+  /// Null for people who only sign in with Google.
+  passwordHash String? @map("password_hash")
+
+  sessions Session[]
+
+  @@map("staff")
+}
+
+/// One row for each signed-in browser.
+model Session {
+  /// A hash of the token in the cookie, so a copy of this table cannot be used to sign in.
+  tokenHash String   @id @map("token_hash")
+  staffId   Int      @map("staff_id")
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([staffId])
+  @@map("sessions")
+}

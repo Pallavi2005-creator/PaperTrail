@@ -22,15 +22,19 @@ jobs:
         run: |
           curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:5173/api/health
           curl --fail --silent http://localhost:5173/today | grep PaperTrail
-          curl --fail --silent http://localhost:5173/api/today | grep PT-1010
-          curl --fail --silent --json '{"actor":"CI","version":1}' http://localhost:5173/api/orders/PT-1010/advance
+          # The team's pages must refuse a visitor who has not signed in.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:5173/api/today)" = 401
+          jq '.[0] | {email, password}' server/prisma/data/demoStaff.json > account.json
+          curl --fail --silent --cookie-jar cookies --json @account.json http://localhost:5173/api/auth/sign-in
+          curl --fail --silent --cookie cookies http://localhost:5173/api/today | grep PT-1010
+          curl --fail --silent --cookie cookies --json '{"version":1}' http://localhost:5173/api/orders/PT-1010/advance | grep 'Demo Lead'
           sleep 5
           docker compose logs worker | grep 'PT-1010: Your order has been delivered'
       - name: Check that starting again keeps the changes
         run: |
           docker compose down
           docker compose up -d
-          curl --fail --retry 10 --retry-delay 2 --retry-all-errors --silent http://localhost:5173/api/orders/PT-1010 | grep DELIVERED
+          curl --fail --retry 10 --retry-delay 2 --retry-all-errors --silent --cookie cookies http://localhost:5173/api/orders/PT-1010 | grep DELIVERED
       - name: Show the logs if something failed
         if: failure()
         run: docker compose logs
